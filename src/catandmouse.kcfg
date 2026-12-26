@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Cat and Mouse contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile arg="true"/>
+  <group name="Effect-catandmouse">
+    <entry name="Style" type="Enum"><choices><choice name="Sticker"/><choice name="Inked"/></choices><default>Sticker</default></entry>
+    <entry name="Palette" type="Enum"><choices><choice name="Calico"/><choice name="Black"/><choice name="Orange"/><choice name="Gray"/><choice name="Siamese"/><choice name="White"/><choice name="Custom"/></choices><default>Black</default></entry>
+    <entry name="FurColor" type="Color"><default>#fff4e2</default></entry>
+    <entry name="PatchColor" type="Color"><default>#e79a4c</default></entry>
+    <entry name="EyeColor" type="Color"><default>#3b2a2a</default></entry>
+    <entry name="Size" type="Int"><default>72</default><min>40</min><max>160</max></entry>
+    <entry name="ShowDot" type="Bool"><default>true</default></entry>
+    <entry name="DotSize" type="Int"><default>9</default><min>4</min><max>40</max></entry>
+    <entry name="DotColor" type="Color"><default>#2f7fd6</default></entry>
+    <entry name="ShowShapes" type="Bool"><default>true</default></entry>
+    <entry name="SleepAfter" type="Int"><default>15</default><min>0</min><max>600</max></entry>
+    <entry name="ReactClicks" type="Bool"><default>true</default></entry>
+    <entry name="ReactScroll" type="Bool"><default>true</default></entry>
+    <entry name="ReactShake" type="Bool"><default>true</default></entry>
+    <entry name="ReactPurr" type="Bool"><default>true</default></entry>
+    <entry name="ReactVolume" type="Bool"><default>true</default></entry>
+    <entry name="ReactBusy" type="Bool"><default>true</default></entry>
+    <entry name="PauseInFullscreen" type="Bool"><default>true</default></entry>
+    <entry name="PauseShakeCursor" type="Bool"><default>true</default></entry>
+  </group>
+</kcfg>

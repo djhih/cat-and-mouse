@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Cat and Mouse contributors"
+            }
+        ],
+        "Category": "Appearance",
+        "Description": "Replaces the pointer with a cat that reacts to what you do",
+        "Description[zh_TW]": "把滑鼠游標換成一隻會跟著你跑、對操作有反應的貓",
+        "EnabledByDefault": false,
+        "License": "GPL-2.0-or-later",
+        "Name": "Cat and Mouse",
+        "Name[zh_TW]": "貓與滑鼠"
+    },
+    "X-KDE-ConfigModule": "kwin_catandmouse_config"
+}

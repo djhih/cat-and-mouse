@@ -1,0 +1,9 @@
+[package]
+name = "catcore"
+version = "1.0.0"
+edition = "2024"
+license = "GPL-2.0-or-later"
+description = "The cat: what it does and how it looks, without any window system"
+
+[lib]
+crate-type = ["staticlib", "cdylib", "rlib"]   # staticlib and cdylib: for the C interface and for WebAssembly

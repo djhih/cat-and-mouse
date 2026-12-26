@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Cat and Mouse contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Builds the project folder that contains this file; nothing is downloaded. Usage: makepkg -si
+pkgname=catandmouse
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='KWin effect that turns the pointer into a cat that reacts to what you do'
+arch=(x86_64 aarch64)
+url='https://github.com/djhih/cat-and-mouse'
+license=(GPL-2.0-or-later)
+# KWin only loads a plugin built for exactly its own version and ignores any other. The dependency is still not
+# pinned: that would block every system upgrade until this package is rebuilt.
+depends=(glibc kcmutils kcolorscheme kconfig kcoreaddons kglobalaccel kguiaddons 'kwin>=6.7' libgcc libstdc++ qt6-base)
+makedepends=(cmake extra-cmake-modules kwindowsystem libdrm qt6-declarative rust)
+options=(!debug)
+
+build() {
+  # Always from scratch: make compares dates, and the headers of a new KWin can be older than the last build here.
+  rm -rf build
+  cmake -S "$startdir/.." -B build -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

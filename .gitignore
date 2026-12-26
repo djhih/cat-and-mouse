@@ -1,0 +1,8 @@
+build*/
+.sandbox*/
+/target/
+/dist/out/
+__pycache__/
+/packaging/pkg/
+/packaging/src/
+*.pkg.tar.zst

@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Cat and Mouse contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+File=catandmouse.kcfg
+ClassName=CatAndMouseConfig
+NameSpace=KWin
+Singleton=true
