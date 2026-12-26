@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Cat and Mouse contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+Same entries, limits and defaults as in src/catandmouse.kcfg. GNOME has no effect that enlarges a shaken pointer.
+-->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.catandmouse" path="/org/gnome/shell/extensions/catandmouse/">
+    <key name="style" type="i"><range min="0" max="1"/><default>0</default><summary>0 sticker, 1 inked</summary></key>
+    <key name="palette" type="i"><range min="0" max="6"/><default>1</default><summary>0 calico, 1 black, 2 orange, 3 gray, 4 siamese, 5 white, 6 custom</summary></key>
+    <key name="fur-color" type="s"><default>'#fff4e2'</default><summary>Fur of a custom coat</summary></key>
+    <key name="patch-color" type="s"><default>'#e79a4c'</default><summary>Pattern of a custom coat</summary></key>
+    <key name="eye-color" type="s"><default>'#3b2a2a'</default><summary>Eyes of a custom coat</summary></key>
+    <key name="size" type="i"><range min="40" max="160"/><default>72</default><summary>Size of the cat in logical pixels</summary></key>
+    <key name="show-dot" type="b"><default>true</default><summary>Mark the spot of the pointer</summary></key>
+    <key name="dot-size" type="i"><range min="4" max="40"/><default>9</default><summary>Size of the mark in logical pixels</summary></key>
+    <key name="dot-color" type="s"><default>'#2f7fd6'</default><summary>Colour of the mark</summary></key>
+    <key name="show-shapes" type="b"><default>true</default><summary>Show special pointers instead of the mark</summary></key>
+    <key name="sleep-after" type="i"><range min="0" max="600"/><default>15</default><summary>Seconds of rest before the cat sleeps; 0 for never</summary></key>
+    <key name="react-clicks" type="b"><default>true</default><summary>React to clicks</summary></key>
+    <key name="react-scroll" type="b"><default>true</default><summary>React to scrolling</summary></key>
+    <key name="react-shake" type="b"><default>true</default><summary>React to shaking</summary></key>
+    <key name="react-purr" type="b"><default>true</default><summary>React to petting</summary></key>
+    <key name="react-volume" type="b"><default>true</default><summary>React to the volume</summary></key>
+    <key name="react-busy" type="b"><default>true</default><summary>Wait for busy programs</summary></key>
+    <key name="pause-in-fullscreen" type="b"><default>true</default><summary>Show the ordinary pointer over fullscreen windows</summary></key>
+    <key name="toggle-shortcut" type="as"><default>[]</default><summary>Keys that switch the cat on and off until the next login</summary></key>
+  </schema>
+</schemalist>

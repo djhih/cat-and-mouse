@@ -1,0 +1,11 @@
+#!/bin/sh
+# The X server shows the ordinary pointer again as soon as the cat ends. After an update the old cat may go on until the
+# next login; after a removal nobody could start it, change its settings or end it from the menu any more.
+set -e
+if [ "$1" = remove ]; then
+    for process in /proc/[0-9]*; do
+        if [ "$(cat "$process/comm" 2>/dev/null)" = catandmouse ]; then
+            kill "${process#/proc/}" || true
+        fi
+    done
+fi

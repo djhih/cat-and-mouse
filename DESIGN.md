@@ -27,9 +27,7 @@ flowchart LR
 | Windows, macOS, X11 | `desktop` (Rust) | One small program; `app.rs` is shared, `platform/` is not |
 | GNOME | `gnome` (JavaScript) | Extension for GNOME Shell |
 | Web | `core/web` | The core as WebAssembly with its JavaScript face, for `gnome` and the settings page of `desktop` |
-| Other packages | `dist` | State of every version: `docs/platforms.md` |
-
-The last four are not published yet.
+| Other packages | `dist` | `dist/build.sh` makes them, `dist/test` installs and removes them. State of every version: `docs/platforms.md` |
 
 ## How a movement becomes a picture
 1. KWin shows the event to every `InputEventSpy` before it goes to the programs. A spy cannot take it away, so clicks always arrive.

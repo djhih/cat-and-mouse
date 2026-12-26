@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Cat and Mouse
+Name[zh_TW]=貓與滑鼠
+Exec=catandmouse --autostart
+Icon=catandmouse
+X-GNOME-Autostart-enabled=true

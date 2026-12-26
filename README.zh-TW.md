@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-把 KDE Plasma 的滑鼠游標換成一隻貓：牠會跟著你跑，對你的操作有反應。
+把滑鼠游標換成一隻貓：牠會跟著你跑，對你的操作有反應。支援 KDE Plasma 與 Ubuntu。
 實際指向的位置另外有一個小圓點，所以不影響點準東西。
 
 ![貓咪走路、揮掌、打滾、頭暈、呼嚕、喵、等待，最後睡著](docs/images/demo.gif)
@@ -31,8 +31,9 @@
 | 桌面 | 狀態 |
 |---|---|
 | KDE Plasma 6.7 與 6.8（Wayland） | 可以使用；在 Arch Linux 上開發與測試 |
-| Ubuntu 26.10：GNOME（Wayland）與使用 X11 的桌面 | 測試中，還沒有放上來 |
-| Windows、macOS | 延後 |
+| Ubuntu 26.10：GNOME（Wayland） | 在容器裡測過，還沒有在實體電腦上用過 |
+| Ubuntu 26.10：使用 X11 的桌面，例如 Xfce、MATE、Cinnamon、i3 | 在容器裡測過，還沒有在實體電腦上用過 |
+| Windows、macOS | 延後；程式能編譯，但沒有在真正的電腦上執行過 |
 
 這是新寫的軟體，而且在 KWin 裡面執行，KWin 就是負責畫出整個桌面的程式。它經過仔細的測試（見[測試](#測試)），但還幾乎沒有人用過。
 安裝前請先看過[桌面不正常時](#桌面不正常時)。
@@ -74,7 +75,22 @@ sudo cmake --install build
 
 **移除**：先取消勾選並套用，再執行 `sudo pacman -R catandmouse`。
 
+### Ubuntu 26.10
+
+套件用 Docker 建置，成品在 `dist/out`：
+
+```sh
+dist/build.sh
+sudo apt install ./dist/out/gnome-shell-extension-catandmouse_1.0.0_all.deb   # GNOME，也就是預設的桌面
+sudo apt install ./dist/out/catandmouse_1.0.0_amd64.deb                       # Xfce、MATE、Cinnamon、i3 等使用 X11 的桌面
+```
+
+GNOME 要登出再登入，然後執行 `gnome-extensions enable catandmouse@djhih.github.io`。X11 的桌面從程式選單打開「貓與滑鼠」。
+游標不見時怎麼救回、設定和限制，見[各平台的說明](docs/platforms.md)。
+
 ## 桌面不正常時
+
+這一節說的是 KDE；Ubuntu 見[各平台的說明](docs/platforms.md#游標不見了怎麼辦)。
 
 桌面還能操作，或按 `Ctrl+Alt+F3` 進得了文字主控台，就登入後執行：
 

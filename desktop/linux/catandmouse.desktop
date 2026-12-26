@@ -1,0 +1,28 @@
+[Desktop Entry]
+Type=Application
+Version=1.4
+Name=Cat and Mouse
+Name[zh_TW]=貓與滑鼠
+Comment=A cat that follows the pointer and reacts to what you do
+Comment[zh_TW]=跟著滑鼠跑、對操作有反應的貓
+Exec=catandmouse
+Icon=catandmouse
+Categories=Utility;Amusement;
+Keywords=mouse;pointer;cursor;cat;滑鼠;游標;貓;
+StartupNotify=false
+Actions=toggle;settings;quit;
+
+[Desktop Action toggle]
+Name=Pause or Resume
+Name[zh_TW]=暫停或繼續
+Exec=catandmouse --toggle
+
+[Desktop Action settings]
+Name=Settings
+Name[zh_TW]=設定
+Exec=catandmouse --settings
+
+[Desktop Action quit]
+Name=Quit
+Name[zh_TW]=結束
+Exec=catandmouse --quit

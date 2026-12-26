@@ -1,0 +1,4 @@
+Comment:
+ The source is under version 2 of the GPL or any later one. The program also contains the library gethostname, which is
+ only offered under Apache-2.0. That fits together with version 3 of the GPL (/usr/share/common-licenses/GPL-3) but not
+ with version 2, so the program as a whole is under version 3 or later. THIRD-PARTY.txt names all libraries in it.

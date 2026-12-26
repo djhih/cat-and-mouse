@@ -2,7 +2,7 @@
 
 [繁體中文](README.zh-TW.md)
 
-Turns the mouse pointer of KDE Plasma into a cat that follows it and reacts to what you do.
+Turns the mouse pointer into a cat that follows it and reacts to what you do. For KDE Plasma and Ubuntu.
 A small dot marks the exact spot you are pointing at, so you can still click precisely.
 
 ![The cat walks, swats, rolls, gets dizzy, purrs, meows, waits and falls asleep](docs/images/demo.gif)
@@ -31,8 +31,9 @@ while picking a colour, when a program hides its pointer, and when you use a tou
 | Desktop | State |
 |---|---|
 | KDE Plasma 6.7 and 6.8 on Wayland | works; developed and tested on Arch Linux |
-| Ubuntu 26.10: GNOME on Wayland, and X11 desktops | being tested, not published yet |
-| Windows, macOS | postponed |
+| Ubuntu 26.10: GNOME on Wayland | works in containers; not yet used on a real computer |
+| Ubuntu 26.10: X11 desktops such as Xfce, MATE, Cinnamon, i3 | works in containers; not yet used on a real computer |
+| Windows, macOS | postponed; the code compiles but has never run on a real computer |
 
 This is new software that runs inside KWin, the program that draws your whole desktop. It is tested carefully (see [Tests](#tests)), but hardly anybody
 has used it yet. Read [If the desktop misbehaves](#if-the-desktop-misbehaves) before you install it.
@@ -74,7 +75,23 @@ version. Until then you simply see the ordinary pointer.
 
 **To remove it**, untick the effect first, then `sudo pacman -R catandmouse`.
 
+### Ubuntu 26.10
+
+The packages are built with Docker and end up in `dist/out`:
+
+```sh
+dist/build.sh
+sudo apt install ./dist/out/gnome-shell-extension-catandmouse_1.0.0_all.deb   # GNOME, the ordinary session
+sudo apt install ./dist/out/catandmouse_1.0.0_amd64.deb                       # Xfce, MATE, Cinnamon, i3 and others on X11
+```
+
+For GNOME, log out and in again, then run `gnome-extensions enable catandmouse@djhih.github.io`. On X11, start "Cat and Mouse" from the menu.
+If the pointer is gone, press `Ctrl+Alt+F3`, log in, and run `gsettings set org.gnome.shell disable-user-extensions true` (GNOME) or `pkill catandmouse` (X11).
+More about these versions is in [docs/platforms.md](docs/platforms.md) (Traditional Chinese).
+
 ## If the desktop misbehaves
+
+This is about KDE; for Ubuntu see above.
 
 If you can still use the desktop, or get to a text console with `Ctrl+Alt+F3`, log in there and run:
 

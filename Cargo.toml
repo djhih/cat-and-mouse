@@ -1,0 +1,10 @@
+# The C++ effect for KWin is built with CMake; this workspace holds the core and the programs for the other desktops.
+[workspace]
+members = ["core", "desktop"]
+resolver = "3"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

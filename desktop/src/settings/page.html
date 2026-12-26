@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 Cat and Mouse contributors
+     SPDX-License-Identifier: GPL-2.0-or-later
+     All texts are in page.js: data-text names the one inside of an element, data-label the one for screen readers. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="light dark">
+<title>Cat and Mouse</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page.css">
+<script type="module" src="page.js"></script>
+
+<main hidden>
+  <section id="stage" data-label="stage">
+    <p><span data-text="realSize"></span><span data-text="drag"></span></p>
+    <canvas tabindex="0" role="slider" data-label="turntable" aria-valuemin="0" aria-valuemax="7"></canvas>
+    <div id="acts" role="toolbar" data-label="acts"></div>
+  </section>
+
+  <form id="settings" autocomplete="off">
+    <div id="tabs" class="segments" role="tablist" data-label="tabs">
+      <button type="button" role="tab" id="tab0" aria-controls="panel0" data-text="looks"></button>
+      <button type="button" role="tab" id="tab1" aria-controls="panel1" data-text="reactions"></button>
+      <button type="button" role="tab" id="tab2" aria-controls="panel2" data-text="compatibility"></button>
+    </div>
+    <div id="panels">
+      <div role="tabpanel" id="panel0" aria-labelledby="tab0">
+        <div class="card">
+          <div class="line"><span data-text="Style"></span><span id="styles" class="segments" role="radiogroup" data-label="Style"></span></div>
+          <div id="coats" role="radiogroup" data-label="Palette">
+            <div id="colors">
+              <label class="pill"><input type="color" name="FurColor"><span data-text="FurColor"></span></label>
+              <label class="pill"><input type="color" name="PatchColor"><span data-text="PatchColor"></span></label>
+              <label class="pill"><input type="color" name="EyeColor"><span data-text="EyeColor"></span></label>
+            </div>
+          </div>
+          <label class="line"><span data-text="Size"></span><input type="range" name="Size"><output></output></label>
+        </div>
+        <div class="card">
+          <label class="row" data-switch="ShowDot"><canvas id="sample" aria-hidden="true"></canvas></label>
+          <fieldset class="line">
+            <label class="line"><span data-text="Size"></span><input type="range" name="DotSize" data-label="DotSize"><output></output></label>
+            <label class="pill"><input type="color" name="DotColor" data-label="DotColor"><span data-text="DotColorShort"></span></label>
+          </fieldset>
+          <label class="row" data-switch="ShowShapes">
+            <svg aria-hidden="true" viewBox="0 0 16 26" width="16" height="26"><path id="beam" d="M3 3Q8 3 8 7V19Q8 23 3 23M13 3Q8 3 8 7V19Q8 23 13 23"/><use href="#beam"/></svg>
+          </label>
+        </div>
+      </div>
+      <div role="tabpanel" id="panel1" aria-labelledby="tab1">
+        <div class="card">
+          <label class="row" data-switch="ReactClicks" data-pose="SWAT_LEFT"></label>
+          <label class="row" data-switch="ReactScroll" data-pose="ROLL"></label>
+          <label class="row" data-switch="ReactShake" data-pose="SPIN_FALL"></label>
+          <label class="row" data-switch="ReactPurr" data-pose="PURR"></label>
+          <label class="row" data-switch="ReactVolume" data-pose="MEOW"></label>
+          <label class="row" data-switch="ReactBusy" data-pose="LOAD"></label>
+          <div class="row" data-stepper="SleepAfter" data-pose="SLEEP"></div>
+        </div>
+      </div>
+      <div role="tabpanel" id="panel2" aria-labelledby="tab2">
+        <div class="card">
+          <label class="row" data-switch="PauseInFullscreen" data-pose="SLEEP"></label>
+          <label class="row" data-switch="HidePointer">
+            <svg aria-hidden="true" viewBox="0 0 18 26" width="18" height="26"><path id="arrow" d="M3 3V19L7 15.5 10 22.5 13 21.2 10 14.5H15.5Z"/><use href="#arrow"/></svg>
+          </label>
+        </div>
+      </div>
+    </div>
+    <footer><p role="status"></p><button type="button" class="pill" id="restore"></button></footer>
+  </form>
+</main>
+
+<dialog><p></p><button type="button" class="pill" data-text="here"></button></dialog>
