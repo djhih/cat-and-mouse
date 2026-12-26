@@ -4,6 +4,7 @@
 //! translucency on X11, so they are cut out along the edge of the picture.
 use super::{Atoms, plain};
 use crate::app::{Desktop, Layer, Picture, Shape};
+use std::time::{Duration, Instant};
 use x11rb::connection::Connection;
 use x11rb::errors::{ConnectionError, ReplyOrIdError};
 use x11rb::protocol::shape::{ConnectionExt as _, SK, SO};
@@ -12,6 +13,8 @@ use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
+/// So long after the last movement of the dot, the compositor has done its work.
+const SETTLE: Duration = Duration::from_millis(150);
 /// More opaque than this counts as part of the cat if there is no translucency.
 const SOLID_ALPHA: u32 = 128;
 
@@ -33,6 +36,8 @@ pub struct Stage<'a> {
     overlays: [Overlay; 2],   // in the order of Layer
     bytes: Vec<u8>,
     big_endian: bool,
+    /// When to paint the dot once more: see paint_again().
+    pub settled: Option<Instant>,
 
     pub shape: Shape,
     wish: (bool, bool),       // the last hide_pointer()
@@ -50,7 +55,7 @@ impl<'a> Stage<'a> {
         let mut stage = Stage {
             conn, root: screen.root, atoms, keeper, compositor, translucent: visual(32), opaque: visual(24).map_or((screen.root_depth, screen.root_visual), |id| (24, id)),
             composited: false, depth: 0, colormap: x11rb::NONE, overlays: Default::default(), bytes: Vec::new(),
-            big_endian: conn.setup().image_byte_order == ImageOrder::MSB_FIRST, shape: Shape::Arrow, wish: (false, true), hidden: false,
+            big_endian: conn.setup().image_byte_order == ImageOrder::MSB_FIRST, settled: None, shape: Shape::Arrow, wish: (false, true), hidden: false,
         };
         stage.open()?;
         Ok(stage)
@@ -90,6 +95,17 @@ impl<'a> Stage<'a> {
             ReplyOrIdError::ConnectionError(error) => error,
             _ => ConnectionError::UnknownError,
         })
+    }
+
+    /// xfwm4 only shows a window whose contents have changed since it knows it, and forgets that when a lock screen or a
+    /// fullscreen program ends. The cat moves now and then, but the dot would stay invisible until the next movement.
+    pub fn paint_again(&mut self) -> Result<(), ConnectionError> {
+        self.settled = None;
+        let dot = self.overlays[Layer::Dot as usize];
+        if dot.mapped {
+            self.conn.clear_area(false, dot.window, 0, 0, 0, 0)?;
+        }
+        Ok(())
     }
 
     pub fn visible(&self) -> bool { self.overlays[Layer::Cat as usize].mapped }
@@ -175,7 +191,11 @@ impl<'a> Stage<'a> {
         }
         let overlay = &mut self.overlays[index];
         let at = (picture.x as i16, picture.y as i16);
-        if (overlay.at, overlay.size) != (Some(at), size) {
+        let moved = (overlay.at, overlay.size) != (Some(at), size);
+        if layer == Layer::Dot && self.composited && (moved || !overlay.mapped) {
+            self.settled = Some(Instant::now() + SETTLE);
+        }
+        if moved {
             (overlay.at, overlay.size) = (Some(at), size);
             let place = ConfigureWindowAux::new().x(i32::from(at.0)).y(i32::from(at.1)).width(u32::from(size)).height(u32::from(size));
             self.conn.configure_window(overlay.window, &place)?;

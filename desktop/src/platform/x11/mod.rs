@@ -372,8 +372,11 @@ impl<'a> Session<'a> {
                 self.raised = now;
                 self.stage.raise(std::mem::take(&mut self.new_menu))?;
             }
+            if self.stage.settled.is_some_and(|settled| settled <= now) {
+                self.stage.paint_again()?;
+            }
             self.conn.flush()?;
-            self.wait([self.next, self.raise, self.shell_probe, self.launches.until, self.volume.as_ref().and_then(Volume::rest)].into_iter().flatten().min())?;
+            self.wait([self.next, self.raise, self.stage.settled, self.shell_probe, self.launches.until, self.volume.as_ref().and_then(Volume::rest)].into_iter().flatten().min())?;
             if checked.elapsed() > Duration::from_secs(1) {
                 checked = Instant::now();
                 end_if_hanging();
