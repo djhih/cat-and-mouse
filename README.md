@@ -2,7 +2,7 @@
 
 [繁體中文](README.zh-TW.md)
 
-Turns the mouse pointer into a cat that follows it and reacts to what you do. For KDE Plasma and Ubuntu.
+Turns the mouse pointer into a cat that follows it and reacts to what you do. For KDE Plasma, Ubuntu, Windows and macOS.
 A small dot marks the exact spot you are pointing at, so you can still click precisely.
 
 ![The cat walks, swats, rolls, gets dizzy, purrs, meows, waits and falls asleep](docs/images/demo.gif)
@@ -23,8 +23,8 @@ It makes no sounds. Everything can be switched off or adjusted: six coats or you
 
 ![Settings: looks](docs/images/settings-looks.png)
 
-The ordinary pointer comes back by itself whenever a cat would be in the way: on the lock screen, in games that capture the pointer, in full screen,
-while picking a colour, when a program hides its pointer, and when you use a touch screen or a tablet.
+The ordinary pointer comes back by itself whenever a cat would be in the way: on the lock screen, in games that capture the pointer, and in full screen;
+except on macOS also when a program hides its pointer and when you use a touch screen or a tablet; and on KDE while picking a colour.
 
 ## Status
 
@@ -33,11 +33,12 @@ while picking a colour, when a program hides its pointer, and when you use a tou
 | KDE Plasma 6.7 and 6.8 on Wayland | works; developed and tested on Arch Linux |
 | Ubuntu 26.10: GNOME on Wayland | works in containers; not yet used on a real computer |
 | Ubuntu 26.10: X11 desktops such as Xfce, MATE, Cinnamon, i3 | works in containers; not yet used on a real computer |
-| Windows, macOS | postponed; the code compiles but has never run on a real computer |
+| Windows 10 and 11 | works on the Windows test machines of GitHub; nobody has used it on their own computer yet |
+| macOS 15, 26 and 27 | works on the test Macs of GitHub; nobody has used it on their own computer yet; 13 and 14 are untested |
 
-This is new software that runs inside KWin, the program that draws your whole desktop. It is tested carefully (see [Tests](#tests)), but hardly anybody
+This is new software. The version for KDE runs inside KWin, the program that draws your whole desktop. It is tested carefully (see [Tests](#tests)), but hardly anybody
 has used it yet. Read [If the desktop misbehaves](#if-the-desktop-misbehaves) before you install it.
-The settings page is in Traditional Chinese only for now.
+The settings page for KDE is in Traditional Chinese only for now.
 
 ## Try it without installing
 
@@ -89,9 +90,22 @@ For GNOME, log out and in again, then run `gnome-extensions enable catandmouse@d
 If the pointer is gone, press `Ctrl+Alt+F3`, log in, and run `gsettings set org.gnome.shell disable-user-extensions true` (GNOME) or `pkill catandmouse` (X11).
 More about these versions is in [docs/platforms.md](docs/platforms.md) (Traditional Chinese).
 
+### Windows and macOS
+
+```sh
+dist/build.sh windows       # on Linux with Docker: an installer and a .zip that needs no installation, in dist/out
+desktop/macos/bundle.sh     # on a Mac: Cat and Mouse.app, in target/macos
+```
+
+Neither needs administrator rights. They are not signed, so the system blocks files that were downloaded from somewhere else when they are opened for
+the first time: on Windows choose "More info" and "Run anyway" (with Smart App Control of Windows 11 there is no such choice, and the program cannot be
+used); on a Mac open it once, then allow it in System Settings > Privacy & Security, which asks for your password.
+If the pointer is gone, press Windows+R and run `"%LOCALAPPDATA%\Programs\CatAndMouse\catandmouse.exe" --quit` (without the installer, with the folder where
+you have put it), or sign out and in again. On a Mac, open the Terminal with Command+Space and run `killall catandmouse`.
+
 ## If the desktop misbehaves
 
-This is about KDE; for Ubuntu see above.
+This is about KDE; for the others see above.
 
 If you can still use the desktop, or get to a text console with `Ctrl+Alt+F3`, log in there and run:
 
@@ -125,6 +139,8 @@ busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects debug ss catandmou
 ```
 
 ## Known limits
+
+This is about KDE; the limits of the others are in [docs/platforms.md](docs/platforms.md#已知限制) (Traditional Chinese).
 
 - Wayland only, with KWin 6.7 or 6.8 (tested with 6.7.5 and 6.8.4). A later KWin may need changes in the code.
 - Screenshots and recordings of the whole screen show the cat even if the pointer is left out. Those of a single window do not.

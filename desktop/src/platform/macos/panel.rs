@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Cat and Mouse contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! A small transparent window that shows one picture above everything and lets every click through.
-use super::logic::Area;
+use super::logic::{Area, LEVEL};
 use crate::app::Picture;
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
-use objc2_app_kit::{NSBackingStoreType, NSColor, NSPanel, NSScreenSaverWindowLevel, NSView, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowStyleMask};
+use objc2_app_kit::{NSBackingStoreType, NSColor, NSPanel, NSView, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowStyleMask};
 use objc2_core_foundation::{CFData, CFRetained, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGDataProvider, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo, kCGColorSpaceSRGB};
 use objc2_quartz_core::{CALayer, CATransaction};
@@ -26,8 +26,9 @@ impl Panel {
         window.setHasShadow(false);
         window.setIgnoresMouseEvents(true);
         window.setHidesOnDeactivate(false);
+        window.setCanHide(false);   // "Hide Others" would take the cat away and leave the pointer hidden
         window.setAnimationBehavior(NSWindowAnimationBehavior::None);
-        window.setLevel(NSScreenSaverWindowLevel + order);   // menus and dragged things are below
+        window.setLevel(LEVEL as isize + order);   // menus and dragged things are below
         window.setCollectionBehavior(NSWindowCollectionBehavior::CanJoinAllSpaces | NSWindowCollectionBehavior::FullScreenAuxiliary
             | NSWindowCollectionBehavior::Stationary | NSWindowCollectionBehavior::IgnoresCycle);
 
@@ -39,6 +40,9 @@ impl Panel {
         window.setContentView(Some(&view));
         Panel { window, root, layer, frame: Area::default(), inside: Area::default(), visible: false }
     }
+
+    /// For watch::windows().
+    pub fn number(&self) -> Option<u32> { self.visible.then(|| self.window.windowNumber()).and_then(|number| number.try_into().ok()) }
 
     pub fn show(&mut self, picture: Option<Picture>, density: f64, first_screen_height: f64) {
         let Some(picture) = picture else {

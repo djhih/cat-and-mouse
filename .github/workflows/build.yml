@@ -1,11 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Cat and Mouse contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Builds and tests the versions for KDE and Ubuntu; the packages for Ubuntu are at the bottom of the page of each run.
+# Builds and tests all versions; the packages for Ubuntu, Windows and macOS are at the bottom of the page of each run.
 # KDE is built on Arch Linux as it is on that day, so this also shows when a new KWin needs changes. The sessions of
 # tests/nested need a graphics card and are not run here.
-# The versions for Windows and macOS are postponed. Their jobs only run when somebody starts this workflow by hand and
-# ticks the box. They show whether the pointer comes back on a real system. Look at the pictures as well, and at the
-# warnings: they name what the computers of GitHub did not allow to test.
+# On Windows and macOS the program is used on real systems. Look at the pictures as well, and at the warnings: they name
+# what the computers of GitHub did not allow to test.
 name: build
 
 on:
@@ -14,16 +13,16 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      postponed:
-        description: Windows and macOS as well
-        type: boolean
-        default: false
+      only:
+        description: What to build
+        type: choice
+        options: [everything, kde, ubuntu, windows, macos]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: true
 
 env:
@@ -35,6 +34,7 @@ defaults:
 
 jobs:
   kde:
+    if: contains(fromJSON('["", "everything", "kde"]'), inputs.only || '')
     runs-on: ubuntu-latest
     container: archlinux:base
     timeout-minutes: 30
@@ -45,6 +45,7 @@ jobs:
       - run: ctest --test-dir build --output-on-failure
 
   ubuntu:
+    if: contains(fromJSON('["", "everything", "ubuntu"]'), inputs.only || '')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -83,7 +84,7 @@ jobs:
             build-dist/gnome/test
 
   windows:
-    if: inputs.postponed
+    if: contains(fromJSON('["", "everything", "windows"]'), inputs.only || '')
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -93,7 +94,7 @@ jobs:
       - run: cargo test --workspace --locked
       # Microsoft's compiler, with which the program can be loaded at a random address in any version.
       - run: cargo build --release -p catandmouse --locked
-      - run: rustc --edition 2024 -O -o target/release/probe.exe desktop/windows/test/probe.rs
+      - run: rustc --edition 2024 -O -C target-feature=+crt-static -o target/release/probe.exe desktop/windows/test/probe.rs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: parts-windows
@@ -112,6 +113,13 @@ jobs:
         with:
           name: parts-windows
           path: parts
+      # Once more as everybody can build it, with another compiler.
+      - run: dist/build.sh windows && mv dist/out own
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-mingw
+          path: own
+          if-no-files-found: error
       - run: WINDOWS_EXE=parts/catandmouse.exe dist/build.sh windows
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -121,7 +129,14 @@ jobs:
 
   try-windows:
     needs: package-windows
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]   # like Windows 10, like 11, and 11 where x64 is only emulated
+        package: [windows]
+        include:
+          - {os: windows-2025, package: windows-mingw}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -131,18 +146,20 @@ jobs:
           path: parts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: windows
+          name: ${{ matrix.package }}
           path: packages
       - run: python -m pip install pillow==13.0.0
-      - run: python dist/test/windows.py pictures parts/probe.exe parts/catandmouse.exe packages/*-setup.exe
+      - run: |
+          python -m zipfile -e packages/*.zip unpacked
+          python -u dist/test/windows.py pictures parts/probe.exe unpacked/*/catandmouse.exe packages/*-setup.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: pictures-windows
+          name: pictures-${{ matrix.os }}-${{ matrix.package }}
           path: pictures
 
   macos:
-    if: inputs.postponed
+    if: contains(fromJSON('["", "everything", "macos"]'), inputs.only || '')
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
@@ -156,14 +173,29 @@ jobs:
           name: macos
           path: dist/out
           if-no-files-found: error
+
+  try-macos:
+    needs: macos
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26, macos-26-intel, xcode-27]   # the last one has macOS 27
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos
+          path: packages
       - run: |
           python3 -m venv venv
           venv/bin/pip install pyobjc-framework-Quartz==13.1
           mkdir unpacked
-          ditto -x -k dist/out/*.zip unpacked
-          venv/bin/python dist/test/macos.py pictures "unpacked/Cat and Mouse.app"
+          ditto -x -k packages/*.zip unpacked
+      - run: venv/bin/python -u dist/test/macos.py pictures "unpacked/Cat and Mouse.app"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: pictures-macos
+          name: pictures-${{ matrix.os }}
           path: pictures

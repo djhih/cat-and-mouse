@@ -40,7 +40,6 @@ use std::process::{Child, Command};
 use std::ptr::NonNull;
 use std::time::{Duration, Instant, SystemTime};
 use text::text;
-use watch::Volume;
 
 const FRAME: Duration = Duration::from_millis(8);          // nothing is shown more often: 120 times a second
 const SETTLE: Duration = Duration::from_millis(300);       // so long after an input the program under the pointer may change its shape
@@ -69,11 +68,15 @@ struct State {
     handler: Retained<Handler>,
     status: Retained<NSStatusItem>,
     timer: Retained<NSTimer>,
-    volume: Volume,
     monitors: Vec<Retained<AnyObject>>,
     displays: Vec<Display>,
     pointer: (f64, f64),
     held: Held,
+    /// A game holds the pointer.
+    captured: bool,
+    /// The number of the window with a question of the system that lies above the cat, and when to look for one again.
+    question: Option<i64>,
+    ask_at: Instant,
     buttons: u32,
     drawn: Instant,
     touched: Instant,
@@ -127,7 +130,15 @@ define_class!(
     // SAFETY: the signatures are the documented ones.
     unsafe impl NSApplicationDelegate for Handler {
         #[unsafe(method(applicationWillTerminate:))]
-        fn will_terminate(&self, _: &NSNotification) { with(|state| state.app.shut_down(&mut state.stage)) }
+        fn will_terminate(&self, _: &NSNotification) {
+            with(|state| {
+                state.app.shut_down(&mut state.stage);
+                // Every change is saved already. And while it is open, the system would not start the cat again but show it.
+                if let Some(page) = &mut state.settings {
+                    let _ = page.kill();
+                }
+            });
+        }
         #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
         fn reopened(&self, _: &NSApplication, _: bool) -> bool {
             with(|state| state.switch(true));
@@ -162,7 +173,13 @@ define_class!(
     // SAFETY: all of them take one object, as actions, timers and notifications do.
     impl Handler {
         #[unsafe(method(openSettings:))]
-        fn open_settings(&self, _: Option<&AnyObject>) { with(State::open_settings) }
+        fn open_settings(&self, _: Option<&AnyObject>) {
+            let mut opened = true;
+            with(|state| opened = state.open_settings());
+            if !opened {   // for example because the program has been moved since it was started
+                complain(text().no_settings);   // waits for the user, so not inside with()
+            }
+        }
         #[unsafe(method(pause:))]
         fn pause(&self, _: Option<&AnyObject>) { with(|state| state.switch(state.app.paused(Pause::SwitchedOff))) }
         #[unsafe(method(autostart:))]
@@ -179,13 +196,18 @@ const AUTOSTART: NSInteger = 2;
 
 pub fn special(_: &[String]) -> Result { Err("unknown argument (known: --settings, --version)".into()) }
 
+/// Err if a cat is running. It lets go of the lock however it ends. If the disk knows no locks, two cats are the smaller evil.
+fn only_one() -> std::result::Result<Option<File>, ()> {
+    let file = Config::directory().and_then(|folder| File::create(folder.join("running.lock")).ok());
+    if file.as_ref().is_some_and(|file| matches!(file.try_lock(), Err(TryLockError::WouldBlock))) { Err(()) } else { Ok(file) }
+}
+
 pub fn run() -> Result {
     let mtm = MainThreadMarker::new().ok_or("not on the main thread")?;
     let folder = Config::directory().ok_or("HOME is not set")?;
     fs::create_dir_all(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
-    // The system lets go of the lock however the program ends. If the disk knows no locks, two cats are the smaller evil.
-    let alone = File::create(folder.join("running.lock")).ok();
-    if alone.as_ref().is_some_and(|file| matches!(file.try_lock(), Err(TryLockError::WouldBlock))) {
+    let alone = only_one();
+    if alone.is_err() {
         // SAFETY: there is no dictionary that could have the wrong types.
         unsafe { NSDistributedNotificationCenter::defaultCenter().postNotificationName_object_userInfo_deliverImmediately(ns_string!(WAKE), None, None, true) };
         return Ok(());
@@ -211,8 +233,8 @@ pub fn run() -> Result {
     let state = State {
         app: App::new(Config::load()),
         stage: Stage { cat: Panel::new(0, mtm), dot: Panel::new(1, mtm), pointer: Pointer::new(), height: 0.0, density: 1.0 },
-        status: status_item(&handler, mtm), handler, timer, volume: Volume::new(|| with(State::volume_changed)), monitors: Vec::new(), displays: Vec::new(),
-        pointer: (f64::NAN, f64::NAN), held: Held::default(), buttons: 0, drawn: now, touched: now, looks: 0, look_at: now, away: 0, launching: None,
+        status: status_item(&handler, mtm), handler, timer, monitors: Vec::new(), displays: Vec::new(),
+        pointer: (f64::NAN, f64::NAN), held: Held::default(), captured: false, question: None, ask_at: now, buttons: 0, drawn: now, touched: now, looks: 0, look_at: now, away: 0, launching: None,
         menu_open: false, read_at: now, written: written(), settings: None,
     };
     STATE.set(Some(Box::leak(Box::new(state))));
@@ -222,6 +244,10 @@ pub fn run() -> Result {
         state.look_soon();
         state.refresh();
     });
+    watch::watch_volume(|level| with(|state| {
+        state.app.volume_changed(level);
+        state.soon();
+    }));
     app.run();   // ends the process itself
     Ok(())
 }
@@ -335,8 +361,7 @@ impl State {
                     self.release();
                 }
                 if let Some(display) = logic::display_at(&self.displays, self.pointer) {
-                    let held = self.held.moved(self.pointer, (event.deltaX(), event.deltaY()), &display.area);
-                    self.app.pause(Pause::Captured, held);
+                    self.captured = self.held.moved(self.pointer, (event.deltaX(), event.deltaY()), &display.area);
                 }
             }
         }
@@ -382,13 +407,6 @@ impl State {
         self.soon();
     }
 
-    fn volume_changed(&mut self) {
-        if let Some(level) = self.volume.changed() {
-            self.app.volume_changed(level);
-            self.soon();
-        }
-    }
-
     /// Reads the positions of the screens.
     fn measure(&mut self) {
         let screens = NSScreen::screens(self.handler.mtm());
@@ -429,8 +447,20 @@ impl State {
         self.look_at = now + Duration::from_millis(if self.looks > 0 { 400 } else { 2000 });
         let front = NSWorkspace::sharedWorkspace().frontmostApplication().map_or(0, |program| program.processIdentifier());
         let fullscreen = self.app.config().pause_in_fullscreen
-            && logic::display_at(&self.displays, self.pointer).is_some_and(|display| logic::is_fullscreen(&watch::windows(), display, front));
+            && logic::display_at(&self.displays, self.pointer).is_some_and(|display| logic::is_fullscreen(&watch::windows(None), display, front));
         self.app.pause(Pause::Fullscreen, fullscreen);
+    }
+
+    /// It may appear under a pointer that rests, but then the hand has to come before anything can be clicked.
+    fn look_for_question(&mut self) {
+        let now = Instant::now();
+        if now >= self.ask_at && (self.question.is_some() || self.looks > 0 || self.touched.elapsed() <= SETTLE) {
+            self.ask_at = now + Duration::from_millis(100);
+            let own = self.stage.cat.number();
+            self.question = logic::display_at(&self.displays, self.pointer).filter(|_| own.is_some() || self.question.is_some())
+                .and_then(|display| logic::question(&watch::windows(own), self.question.filter(|_| own.is_none()), display, self.pointer));
+        }
+        self.app.pause(Pause::Captured, self.captured || self.question.is_some());
     }
 
     /// The settings page writes the file while the mouse is used, or at least touched.
@@ -464,6 +494,7 @@ impl State {
         self.follow();
         self.read_settings();
         self.look_for_fullscreen();
+        self.look_for_question();
         self.app.set_shape(self.stage.pointer.shape());
         self.app.set_busy(self.launching.is_some());
         let mut wait = self.app.update(&mut self.stage).map(|ms| Duration::from_millis(ms.into()));
@@ -479,6 +510,9 @@ impl State {
         }
         if self.looks > 0 {
             at_most(until(self.look_at));
+        }
+        if self.question.is_some() {   // nothing tells when it has been answered
+            at_most(Duration::from_millis(200));
         }
         if self.menu_open {   // there are no events to wait for
             at_most(FRAME * 2);
@@ -509,15 +543,13 @@ impl State {
         self.refresh();
     }
 
-    fn open_settings(&mut self) {
-        if let Some(child) = &mut self.settings && matches!(child.try_wait(), Ok(None)) {
-            let window = NSRunningApplication::runningApplicationWithProcessIdentifier(child.id() as i32);
-            #[allow(deprecated)]   // its successor is missing in macOS 13
-            if window.is_some_and(|window| window.activateWithOptions(NSApplicationActivationOptions::ActivateAllWindows)) {
-                return;
-            }
+    fn open_settings(&mut self) -> bool {
+        // An old window may be in the Dock or on another desktop, and only a new process is sure to come to the front.
+        if let Some(mut page) = self.settings.take() {
+            let _ = page.kill().and_then(|()| page.wait());   // every change is saved already
         }
         self.settings = std::env::current_exe().and_then(|program| Command::new(program).arg("--settings").spawn()).inspect_err(|error| eprintln!("catandmouse: {error}")).ok();
+        self.settings.is_some()
     }
 }
 

@@ -73,16 +73,18 @@ impl Scene {
         }
     }
 
-    /// Something else has the pointer: a program keeps it in an area, or a part of Windows covers the cat.
-    pub fn taken(&self, at: POINT) -> bool {
+    /// Whether something else has the pointer: a program keeps it in an area, or a part of Windows covers the cat. And the
+    /// window there, if it is a topmost one like ours.
+    pub fn under(&self, at: POINT) -> (bool, HWND) {
         // SAFETY: plain values; the structure is filled in by the call. Windows skips our own, as they let clicks through.
         unsafe {
             let mut clip = zeroed();
             if GetClipCursor(&mut clip) != 0 && (clip.right - clip.left < self.desk.right - self.desk.left || clip.bottom - clip.top < self.desk.bottom - self.desk.top) {
-                return true;
+                return (true, null_mut());
             }
             let window = GetAncestor(WindowFromPoint(at), GA_ROOT);
-            self.band_of(window) != BAND_OF_PROGRAMS
+            let topmost = GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0;
+            (self.band_of(window) != BAND_OF_PROGRAMS, if topmost { window } else { null_mut() })
         }
     }
 

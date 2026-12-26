@@ -3,34 +3,37 @@
 //! What the system tells about windows and about the volume. None of this needs a permission from the user.
 use super::logic::{Area, Window};
 use block2::RcBlock;
-use dispatch2::DispatchQueue;
+use dispatch2::{DispatchQueue, DispatchRetained};
 use objc2_core_audio::{
     AudioObjectAddPropertyListenerBlock, AudioObjectGetPropertyData, AudioObjectID, AudioObjectPropertyAddress, AudioObjectRemovePropertyListenerBlock,
     kAudioDevicePropertyMute, kAudioDevicePropertyVolumeScalar, kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyElementMain,
     kAudioObjectPropertyElementWildcard, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject,
 };
 use objc2_core_foundation::{CFArray, CFDictionary, CFNumber, CFRetained, CFString, CFType, CGRect};
-use objc2_core_graphics::{CGRectMakeWithDictionaryRepresentation, CGWindowListCopyWindowInfo, CGWindowListOption, kCGWindowBounds, kCGWindowLayer, kCGWindowOwnerPID};
+use objc2_core_graphics::{
+    CGRectMakeWithDictionaryRepresentation, CGWindowListCopyWindowInfo, CGWindowListOption, kCGWindowBounds, kCGWindowLayer, kCGWindowNumber, kCGWindowOwnerPID,
+};
 use std::ptr::{NonNull, null};
+use std::sync::Mutex;
 
-/// The visible windows of other programs, from front to back.
-pub fn windows() -> Vec<Window> {
-    let options = CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
-    let Some(list) = CGWindowListCopyWindowInfo(options, 0) else { return Vec::new() };   // 0 is kCGNullWindowID
+/// The visible windows of other programs, from front to back: all, or only those above one of ours.
+pub fn windows(above: Option<u32>) -> Vec<Window> {
+    let which = if above.is_some() { CGWindowListOption::OptionOnScreenAboveWindow } else { CGWindowListOption::OptionOnScreenOnly };
+    let Some(list) = CGWindowListCopyWindowInfo(which | CGWindowListOption::ExcludeDesktopElements, above.unwrap_or(0)) else { return Vec::new() };
     // SAFETY: documented as an array of dictionaries, whose keys are strings.
     let list = unsafe { CFRetained::cast_unchecked::<CFArray<CFDictionary<CFString, CFType>>>(list) };
     // SAFETY: constants of the system.
-    let (layer, owner, bounds) = unsafe { (kCGWindowLayer, kCGWindowOwnerPID, kCGWindowBounds) };
+    let (number, layer, owner, bounds) = unsafe { (kCGWindowNumber, kCGWindowLayer, kCGWindowOwnerPID, kCGWindowBounds) };
     let own = std::process::id() as i32;
     list.iter().filter_map(|window| {
-        let number = |key| window.get(key).and_then(|value| value.downcast_ref::<CFNumber>().and_then(CFNumber::as_i64));
-        let (layer, owner) = (number(layer)?, number(owner)? as i32);
+        let read = |key| window.get(key).and_then(|value| value.downcast_ref::<CFNumber>().and_then(CFNumber::as_i64));
+        let (number, layer, owner) = (read(number)?, read(layer)?, read(owner)? as i32);
         let bounds = window.get(bounds)?;
         let mut rect = CGRect::default();
         // SAFETY: a dictionary, which the function examines, and a place for the result.
         let valid = unsafe { CGRectMakeWithDictionaryRepresentation(bounds.downcast_ref::<CFDictionary>(), &mut rect) };
         let area = Area { x: rect.origin.x, y: rect.origin.y, w: rect.size.width, h: rect.size.height };
-        (valid && owner != own).then_some(Window { layer, owner, area })
+        (valid && owner != own).then_some(Window { number, layer, owner, area })
     }).collect()
 }
 
@@ -57,20 +60,37 @@ fn read<T: Copy + Default>(object: AudioObjectID, address: AudioObjectPropertyAd
 
 type Listener = RcBlock<dyn Fn(u32, NonNull<AudioObjectPropertyAddress>)>;
 
-/// Tells when the volume of the current output changes.
-pub struct Volume { listener: Listener, device: AudioObjectID, level: Option<f32> }
+/// The current output and its volume. The driver of an output may take its time for every answer, so all of this happens
+/// in a queue of its own, one thing after the other, where nobody waits for it.
+struct Volume { queue: DispatchRetained<DispatchQueue>, listener: Listener, device: AudioObjectID, level: Option<f32> }
 
-impl Volume {
-    /// `notify` runs on the main thread, also when another output is chosen. It is expected to call changed().
-    pub fn new(notify: fn()) -> Volume {
-        let mut volume = Volume { listener: RcBlock::new(move |_, _| notify()), device: 0, level: None };
+// SAFETY: queues may be used from everywhere, and the block consists of nothing but a function.
+unsafe impl Send for Volume {}
+
+static VOLUME: Mutex<Option<Volume>> = Mutex::new(None);
+
+/// Calls `tell` on the main thread with every new volume that the user has chosen: 0..1, 0 also if it is muted.
+pub fn watch_volume(tell: fn(f64)) {
+    let queue = DispatchQueue::new("volume", None);
+    let own = queue.clone();
+    queue.exec_async(move || {
+        let listener = RcBlock::new(move |_, _| {
+            if let Ok(mut volume) = VOLUME.lock() && let Some(level) = volume.as_mut().and_then(Volume::changed) {
+                DispatchQueue::main().exec_async(move || tell(level));
+            }
+        });
+        let mut volume = Volume { queue: own, listener, device: 0, level: None };
         volume.listen(SYSTEM, DEFAULT_DEVICE, true);
         volume.changed();
-        volume
-    }
+        if let Ok(mut place) = VOLUME.lock() {
+            *place = Some(volume);
+        }
+    });
+}
 
+impl Volume {
     fn listen(&self, object: AudioObjectID, address: AudioObjectPropertyAddress, on: bool) {
-        let (address, queue, listener) = (NonNull::from(&address), Some(DispatchQueue::main()), RcBlock::as_ptr(&self.listener));
+        let (address, queue, listener) = (NonNull::from(&address), Some(&*self.queue), RcBlock::as_ptr(&self.listener));
         // SAFETY: the address is only read during the call, and the block is copied. An error means that the device has
         // no such property or is gone, and then there is nothing to listen to.
         unsafe {
@@ -78,8 +98,8 @@ impl Volume {
         };
     }
 
-    /// The new volume if the user has changed it: 0..1, 0 also if it is muted. None after a change of the output.
-    pub fn changed(&mut self) -> Option<f64> {
+    /// None after a change of the output.
+    fn changed(&mut self) -> Option<f64> {
         let device = read(SYSTEM, DEFAULT_DEVICE).unwrap_or(0);
         let other_device = device != self.device;
         if other_device {

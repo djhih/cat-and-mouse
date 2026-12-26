@@ -10,6 +10,8 @@
 #[cfg_attr(not(any(windows, target_os = "macos")), path = "x11/mod.rs")]
 mod system;
 pub use system::{complain, open_page, run, special};
+#[cfg(windows)]
+pub use system::saved;
 
 /// The part of the module for macOS that needs no Mac is tested everywhere.
 #[cfg(all(test, not(target_os = "macos")))]

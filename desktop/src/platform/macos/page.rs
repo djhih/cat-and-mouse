@@ -8,9 +8,9 @@ use crate::platform::Result;
 use objc2::rc::{Allocated, Retained, autoreleasepool};
 use objc2::runtime::{AnyClass, AnyObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSAlert, NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSMenu, NSMenuItem, NSView, NSWindow, NSWindowDelegate, NSWindowStyleMask};
+use objc2_app_kit::{NSAlert, NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSBackingStoreType, NSMenu, NSMenuItem, NSView, NSWindow, NSWindowDelegate, NSWindowStyleMask};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSBundle, NSNotification, NSObject, NSString, NSURL, NSURLRequest, ns_string};
+use objc2_foundation::{NSBundle, NSDate, NSNotification, NSObject, NSRunLoop, NSString, NSURL, NSURLRequest, ns_string};
 
 define_class!(
     // SAFETY: NSObject may be subclassed freely, and there is no Drop.
@@ -20,6 +20,19 @@ define_class!(
 
     // SAFETY: no requirements.
     unsafe impl NSObjectProtocol for Closer {}
+
+    // SAFETY: the signatures are the documented ones.
+    unsafe impl NSApplicationDelegate for Closer {
+        /// Somebody has opened the program or clicked on it in the Dock. As this process belongs to it as well, the system
+        /// has not started a cat, which may be missing. One that is there, but paused, should not be woken by this.
+        #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
+        fn reopened(&self, _: &NSApplication, _: bool) -> bool {
+            if super::only_one().is_ok() {
+                let _ = std::env::current_exe().and_then(|program| std::process::Command::new(program).spawn());
+            }
+            true   // and shows its window
+        }
+    }
 
     // SAFETY: the signature is the documented one.
     unsafe impl NSWindowDelegate for Closer {
@@ -39,7 +52,6 @@ pub fn open_page(url: &str) -> Result {
     let class = |name| AnyClass::get(name).filter(|_| loaded).ok_or(text().no_settings);
     let (view_class, configuration_class, store_class) = (class(c"WKWebView")?, class(c"WKWebViewConfiguration")?, class(c"WKWebsiteDataStore")?);
     let app = NSApplication::sharedApplication(mtm);
-    // The pool also lets go of the web view: only then the page is closed.
     autoreleasepool(|_| {
         app.setActivationPolicy(NSApplicationActivationPolicy::Regular);   // in the Dock and in Cmd+Tab for as long as the window is there
         app.setMainMenu(Some(&main_menu(mtm)));
@@ -66,6 +78,7 @@ pub fn open_page(url: &str) -> Result {
         // SAFETY: NSObject's init has this signature.
         let closer: Retained<Closer> = unsafe { msg_send![Closer::alloc(mtm), init] };
         window.setDelegate(Some(ProtocolObject::from_ref(&*closer)));   // weak: closer lives until the end of this block
+        app.setDelegate(Some(ProtocolObject::from_ref(&*closer)));
         window.setTitle(&NSString::from_str(text().name));
         window.setContentView(Some(&web));
         window.makeFirstResponder(Some(&web));   // the keyboard works without a click first
@@ -75,6 +88,10 @@ pub fn open_page(url: &str) -> Result {
         activate(&app);
         app.run();
         window.setContentView(None);
+        app.setDelegate(None);
+        drop(web);
+        // The page is closed only now, and may have a last change to send.
+        NSRunLoop::currentRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.5));
     });
     app.setActivationPolicy(NSApplicationActivationPolicy::Prohibited);   // out of the Dock while the process says goodbye
     Ok(())

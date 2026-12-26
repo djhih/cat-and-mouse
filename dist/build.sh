@@ -14,6 +14,7 @@ mkdir -p "$out"
 if [ "$(uname)" = Darwin ]; then
     desktop/macos/bundle.sh
     mv "${CARGO_TARGET_DIR:-target}"/macos/*.zip "$out"
+    (cd "$out" && shasum -a 256 -- *.zip >SHA256SUMS)
     exit
 fi
 

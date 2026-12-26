@@ -7,15 +7,20 @@
 | Ubuntu 26.10 預設的桌面（GNOME，Wayland） | GNOME Shell 擴充套件：`gnome-shell-extension-catandmouse_1.0.0_all.deb` | 已在容器裡測過 |
 | Ubuntu 26.10 上使用 X11 的桌面，例如 Xfce、MATE、Cinnamon、i3 | X11 程式：`catandmouse_1.0.0_amd64.deb` | 已在容器裡測過 |
 | KDE Plasma 6.7、6.8（Wayland） | KWin 效果 | 見 [README](../README.zh-TW.md) |
-| Windows、macOS | | [開發延後](#windows-和-macos開發延後) |
+| Windows 10、11 | 安裝程式 `CatAndMouse-1.0.0-windows-x64-setup.exe`，或免安裝的 `.zip` | 已在 GitHub 的測試機上測過 |
+| macOS 15、26、27 | `CatAndMouse-1.0.0-macos.zip` | 已在 GitHub 的測試機上測過；13、14 沒有測過 |
 
 不確定是 Wayland 還是 X11 時，在終端機執行 `echo $XDG_SESSION_TYPE`。
 
-目前沒有公開的下載點，要自己建置，只需要 Docker：
+目前沒有公開的下載點，要自己建置。Linux 上只需要 Docker；macOS 版只能在 Mac 上建置，見 [macOS 版說明](../desktop/macos/README.md#自己建置)：
 
 ```sh
-dist/build.sh        # 成品與 SHA256SUMS 在 dist/out
+dist/build.sh              # Ubuntu；成品與 SHA256SUMS 在 dist/out
+dist/build.sh windows      # Windows
 ```
+
+登入 GitHub 的人，也可以從 [`main` 的自動建置](https://github.com/djhih/cat-and-mouse/actions/workflows/build.yml?query=branch%3Amain+event%3Apush)
+下載成品，在每次執行的頁面底部，保留 90 天。只拿成功（綠色勾勾）的，也不要拿 pull request 的：那是用別人送來的程式碼建置的。
 
 ## Ubuntu 版怎麼檢查的
 
@@ -28,8 +33,21 @@ dist/build.sh        # 成品與 SHA256SUMS 在 dist/out
 兩個版本都有全部的功能：各種反應（包含調整音量時冒出 MEOW 對話框）、保留文字和連結等特殊形狀，以及在全螢幕、螢幕鎖定、
 遊戲鎖住游標時讓開。
 
-每次更新 `main`，GitHub 都會照 `.github/workflows/build.yml` 重新建置 Ubuntu 版並重跑上面這些測試，第一次執行（2026-12-27）全部通過。
-KDE 版也會在當天的 Arch Linux 上建置並跑單元測試；需要顯示卡的 `tests/nested` 不在裡面。
+## Windows 和 macOS 版怎麼檢查的
+
+在 GitHub 的測試機上，用模擬的滑鼠實際操作：移動、點擊、捲動、拖曳、甩動、文字與連結的游標、全螢幕、選單、設定頁、登入時自動啟動的開關，
+並在正常結束、強制結束和移除之後，確認一般游標回來了。
+
+- **Windows**：Windows 11、Windows Server 2022（桌面和 Windows 10 相同）與 2025，各八十多項；包含 100% 到 175% 的縮放、更換解析度、
+  鎖定螢幕，以及安裝、更新和移除。測試用的 Windows 11 是 ARM 版，以內建的模擬執行這個 x64 程式。自動建置的檔案用 Microsoft 的編譯器，
+  `dist/build.sh windows` 做出來的用 MinGW；後者只在 Server 2025 上測。
+- **macOS**：15 與 26（各測 Apple 晶片和 Intel），以及 27（Apple 晶片），每個系統約六十項；包含真的「文字編輯」程式、Dock、系統的密碼對話框、
+  螢幕截圖工具和關閉螢幕。macOS 26 的 Intel 測試機太慢，沒有測到「文字編輯」和密碼對話框；兩台 Intel 都沒有真的關掉螢幕。
+
+**還沒有試過的**：有人在自己的電腦上長時間使用、多個螢幕、Retina 螢幕、觸控板、筆和觸控螢幕、真的遊戲、睡眠後喚醒、切換使用者，以及登出再登入後的自動啟動。
+
+每次更新 `main`，GitHub 都會照 `.github/workflows/build.yml` 重新建置所有版本並重跑上面這些測試，包括 Ubuntu 的。
+KDE 版在當天的 Arch Linux 上建置並跑單元測試；需要顯示卡的 `tests/nested` 不在裡面。
 
 ## 安裝與移除
 
@@ -73,10 +91,26 @@ rm -rf ~/.config/catandmouse ~/.config/autostart/catandmouse.desktop      # 個�
 
 見 [README 的「安裝」](../README.zh-TW.md#安裝)。
 
+### Windows
+
+執行安裝程式，或把 `.zip` 解壓縮後執行 `catandmouse.exe`。兩種都不需要管理員權限，只裝給目前的使用者。
+
+程式沒有數位簽章。從別處下載的檔案，Windows 會顯示「Windows 已保護您的電腦」：按「其他資訊」，再按「仍要執行」。
+如果 Windows 11 開著「智慧型應用程式控制」，就沒有這個選項，也就不能使用。
+
+貓咪在時鐘旁的圖示裡，通常收在小箭頭後面；按右鍵可以設定、暫停、設定登入時自動啟動和結束。再執行一次程式會打開設定頁。
+
+移除：「設定」>「應用程式」>「已安裝的應用程式」。移除時會問要不要連個人設定一起刪除。
+
+### macOS
+
+見 [macOS 版說明](../desktop/macos/README.md)。
+
 ### 檔案的來源
 
 這些檔案沒有數位簽章，`apt` 也不會替你檢查單獨下載的 `.deb`。安裝時會以系統管理員身分執行套件裡的指令，所以來源不明的請不要安裝，
-最保險的是自己建置。從別處拿到檔案時，先用 `sha256sum` 和 `SHA256SUMS` 比對。
+最保險的是自己建置。從別處拿到檔案時，先和本專案 GitHub 頁面上的 `SHA256SUMS` 比對：Linux 用 `sha256sum 檔案`，
+macOS 用 `shasum -a 256 檔案`，Windows 在 PowerShell 用 `Get-FileHash 檔案`。
 
 ## 游標不見了怎麼辦
 
@@ -87,6 +121,8 @@ rm -rf ~/.config/catandmouse ~/.config/autostart/catandmouse.desktop      # 個�
 | GNOME | 按 Ctrl+Alt+F3，登入後執行 `gsettings set org.gnome.shell disable-user-extensions true`，再按 Ctrl+Alt+F1 或 F2 回到桌面 |
 | X11 | 按 Ctrl+Alt+F3，登入後執行 `pkill catandmouse`，再按 Ctrl+Alt+F1、F2 或 F7 回到桌面 |
 | KDE | 見 [README 的「桌面不正常時」](../README.zh-TW.md#桌面不正常時) |
+| Windows | 按 Windows+R，輸入 `"%LOCALAPPDATA%\Programs\CatAndMouse\catandmouse.exe" --quit` 再按 Enter；免安裝版請換成你放的位置 |
+| macOS | 按 Command+空白鍵，輸入「終端機」並按 Return，再執行 `killall catandmouse` |
 
 都沒有用時，請登出再登入。貓咪從不把隱藏的游標存進系統設定，所以重新登入後就會是原本的樣子。
 如果設定了登入時自動啟動，貓咪也會跟著回來。
@@ -95,6 +131,9 @@ rm -rf ~/.config/catandmouse ~/.config/autostart/catandmouse.desktop      # 個�
 
 - **GNOME**：出錯時擴充套件會自己停用並顯示游標；GNOME Shell 重新啟動後，游標本來就是看得見的。
 - **X11**：隱藏跟著程式走，程式一結束，系統就會取消。程式自己卡在運算裡時，大約十秒內會被系統結束。
+- **Windows**：這裡不能隱藏游標，只能換成透明的，而那會留到程式結束之後。所以另有一個守衛程式，貓咪一結束就把游標換回來；守衛被結束時，
+  貓咪也會換回來，再啟動新的守衛。只有兩個同時被強制結束，才要用上面的指令或登出。
+- **macOS**：隱藏跟著程式走。程式卡住超過五秒，也會被系統結束。
 
 ## 已知限制
 
@@ -110,19 +149,16 @@ rm -rf ~/.config/catandmouse ~/.config/autostart/catandmouse.desktop      # 個�
   - 圖示需要支援 StatusNotifierItem 的面板。
   - 沒有 `pactl`（套件 `pulseaudio-utils`）時，貓咪不會對音量有反應。
 - **KDE**：見 [README](../README.zh-TW.md#已知限制)。
-
-## Windows 和 macOS：開發延後
-
-程式碼留在 `desktop`，目前只確認還能編譯，兩者都沒有在真正的電腦上執行過。
-
-- **Windows**：程式已寫完，在 Wine（在 Linux 上執行 Windows 程式的環境）裡通過 58 項操作測試，可用 `dist/build.sh windows` 建置。
-  Wine 不會真的換掉系統游標，所以「箭頭消失、再回來」這件最重要的事還沒有人看過。
-  試用時游標沒有回來的話，執行 `catandmouse.exe --quit`，或登出再登入。
-- **macOS**：程式已寫完，但只通過型別檢查，而且只能在 Mac 上建置。細節和救回的方法見 [macOS 版說明](../desktop/macos/README.md)。
+- **Windows**
+  - 開始功能表、通知和工作檢視永遠在所有程式之上，貓咪在那裡會換回一般游標。
+  - 用遠端桌面連線時，貓咪會休息。
+  - 其他程式換掉系統游標時，箭頭最多有一秒會出現在貓咪旁邊。
+- **macOS**：見 [macOS 版說明](../desktop/macos/README.md#已知限制)。
 
 ## 還沒完成的事
 
-- 在實體的 Ubuntu 電腦上使用，確認游標會消失也會回來，包含強制結束、鎖定、睡眠和登出。
+- 在實體的 Ubuntu、Windows 和 Mac 上使用，確認游標會消失也會回來，包含強制結束、鎖定、睡眠和登出。
+- Windows 上用筆記型電腦的觸控板以兩指捲動時，在許多程式裡貓咪不會打滾，因為系統不把它當成滾輪告訴其他程式。
 - X11 程式裡的 `gethostname` 函式庫只以 Apache-2.0 授權，和 GPL 第 2 版不相容，和第 3 版相容。所以原始碼仍是 GPL-2.0-or-later，
   但編譯好的 X11 程式以 GPL-3.0-or-later 散布，套件的 `copyright` 已經寫明。
 

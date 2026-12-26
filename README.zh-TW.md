@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-把滑鼠游標換成一隻貓：牠會跟著你跑，對你的操作有反應。支援 KDE Plasma 與 Ubuntu。
+把滑鼠游標換成一隻貓：牠會跟著你跑，對你的操作有反應。支援 KDE Plasma、Ubuntu、Windows 與 macOS。
 實際指向的位置另外有一個小圓點，所以不影響點準東西。
 
 ![貓咪走路、揮掌、打滾、頭暈、呼嚕、喵、等待，最後睡著](docs/images/demo.gif)
@@ -24,7 +24,8 @@
 ![設定頁：外觀](docs/images/settings-looks.png)
 ![設定頁：互動](docs/images/settings-reactions.png)
 
-遇到不適合出現貓的時候，會自動換回一般游標：螢幕鎖定、遊戲鎖住游標、全螢幕、正在用取色器、程式自己隱藏游標，以及改用觸控螢幕或繪圖板。
+遇到不適合出現貓的時候，會自動換回一般游標：螢幕鎖定、遊戲鎖住游標和全螢幕；除了 macOS，還有程式自己隱藏游標，以及改用觸控螢幕或繪圖板；
+KDE 上使用取色器時也會。
 
 ## 目前狀態
 
@@ -33,9 +34,10 @@
 | KDE Plasma 6.7 與 6.8（Wayland） | 可以使用；在 Arch Linux 上開發與測試 |
 | Ubuntu 26.10：GNOME（Wayland） | 在容器裡測過，還沒有在實體電腦上用過 |
 | Ubuntu 26.10：使用 X11 的桌面，例如 Xfce、MATE、Cinnamon、i3 | 在容器裡測過，還沒有在實體電腦上用過 |
-| Windows、macOS | 延後；程式能編譯，但沒有在真正的電腦上執行過 |
+| Windows 10、11 | 在 GitHub 的 Windows 測試機上測過，還沒有人在自己的電腦上用過 |
+| macOS 15、26、27 | 在 GitHub 的 Mac 測試機上測過，還沒有人在自己的電腦上用過；13、14 沒有測過 |
 
-這是新寫的軟體，而且在 KWin 裡面執行，KWin 就是負責畫出整個桌面的程式。它經過仔細的測試（見[測試](#測試)），但還幾乎沒有人用過。
+這是新寫的軟體。KDE 版在 KWin 裡面執行，KWin 就是負責畫出整個桌面的程式。它經過仔細的測試（見[測試](#測試)），但還幾乎沒有人用過。
 安裝前請先看過[桌面不正常時](#桌面不正常時)。
 
 ## 先試用，不安裝
@@ -88,9 +90,19 @@ sudo apt install ./dist/out/catandmouse_1.0.0_amd64.deb                       # 
 GNOME 要登出再登入，然後執行 `gnome-extensions enable catandmouse@djhih.github.io`。X11 的桌面從程式選單打開「貓與滑鼠」。
 游標不見時怎麼救回、設定和限制，見[各平台的說明](docs/platforms.md)。
 
+### Windows 與 macOS
+
+```sh
+dist/build.sh windows       # 在有 Docker 的 Linux 上：安裝程式和免安裝的 .zip，在 dist/out
+desktop/macos/bundle.sh     # 在 Mac 上：Cat and Mouse.app，在 target/macos
+```
+
+兩者都不需要管理員權限。它們沒有數位簽章，所以從別處下載的檔案第一次打開時會被系統擋下來。怎麼打開、設定和救回游標，
+見[各平台的說明](docs/platforms.md#windows)。
+
 ## 桌面不正常時
 
-這一節說的是 KDE；Ubuntu 見[各平台的說明](docs/platforms.md#游標不見了怎麼辦)。
+這一節說的是 KDE；其他桌面見[各平台的說明](docs/platforms.md#游標不見了怎麼辦)。
 
 桌面還能操作，或按 `Ctrl+Alt+F3` 進得了文字主控台，就登入後執行：
 
@@ -124,6 +136,8 @@ busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects debug ss catandmou
 ```
 
 ## 已知限制
+
+這一節說的是 KDE；其他桌面見[各平台的說明](docs/platforms.md#已知限制)。
 
 - 只支援 Wayland，以及 KWin 6.7 與 6.8（用 6.7.5 和 6.8.4 測過）。之後的 KWin 若改了內部介面，程式也要跟著修改。
 - 整個螢幕的截圖和錄影一定會拍到貓咪，即使選了不包含游標；只拍單一視窗則不會。

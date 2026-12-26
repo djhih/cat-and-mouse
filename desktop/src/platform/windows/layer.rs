@@ -69,6 +69,13 @@ impl Layer {
         }
     }
 
+    /// Whether this other window covers it.
+    pub fn is_below(&self, other: HWND) -> bool {
+        // SAFETY: plain values; null after the uppermost window.
+        let higher = std::iter::successors(Some(self.window), |&window| Some(unsafe { GetWindow(window, GW_HWNDPREV) }).filter(|window| !window.is_null()));
+        self.visible && higher.take(300).any(|window| window == other)   // the order may change meanwhile, so not without a limit
+    }
+
     fn place(&self, above: HWND, (x, y): (i32, i32), flags: SET_WINDOW_POS_FLAGS) {
         // SAFETY: our own window.
         unsafe { SetWindowPos(self.window, above, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | flags) };

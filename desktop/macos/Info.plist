@@ -5,7 +5,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.catandmouse.CatAndMouse</string>
+	<string>io.github.djhih.CatAndMouse</string>
 	<key>CFBundleName</key>
 	<string>Cat and Mouse</string>
 	<key>CFBundleDisplayName</key>

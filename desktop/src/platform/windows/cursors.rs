@@ -156,7 +156,15 @@ impl Cursors {
         if let Some(specials) = self.blanked {
             PLAIN.iter().chain(SPECIAL.iter().filter(|_| !specials)).for_each(|&id| blank(id));
         }
-        self.known = None;
+        (self.known, self.other) = (None, None);
+    }
+
+    /// To be called now and then: Windows does not always tell that it has loaded the cursors anew.
+    pub fn check(&mut self) {
+        // SAFETY: a shared cursor, which is never freed.
+        if self.blanked.is_some() && look_at(unsafe { LoadCursorW(null_mut(), IDC_ARROW) }) == Shape::Special {
+            self.again();
+        }
     }
 
     fn start_guard(&mut self) {
@@ -164,7 +172,7 @@ impl Cursors {
         if self.guard_starts.len() < 3 {   // somebody insists on ending it: the cat then walks beside the ordinary pointer
             self.guard_starts.push(Instant::now());
             // SAFETY: no arguments.
-            spawn(&format!("--guard {}", unsafe { GetCurrentProcessId() }));
+            spawn(&format!("--guard {}", unsafe { GetCurrentProcessId() }), false);
         }
     }
 

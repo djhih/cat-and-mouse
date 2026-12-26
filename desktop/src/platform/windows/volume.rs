@@ -152,7 +152,7 @@ mod tests {
     use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, PM_REMOVE, PeekMessageW, WM_APP};
     use windows_sys::core::w;
 
-    /// Calls our objects by the places of their functions, as the system does. Wine never tells about the volume.
+    /// Calls our objects by the places of their functions, as the system does.
     #[test]
     fn passes_on_what_the_system_tells() {
         let window = create_window(w!("CatAndMouseTest"), Some(DefWindowProcW), 0).unwrap();

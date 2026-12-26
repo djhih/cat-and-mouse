@@ -30,6 +30,8 @@ const BAR: u32 = WM_APP + 1;          // from the taskbar as well, for programs 
 const TASKBAR_IS_NEW: u32 = WM_APP + 2;
 pub const OTHER_SPEAKERS: u32 = WM_APP + 3;   // are in use now
 pub const PAUSED: u32 = WM_APP + 4;   // 1, or 0 for not any more
+const SAVED: u32 = WM_APP + 5;        // by the settings page
+pub const CLASS: PCWSTR = w!("CatAndMouseTray");
 
 pub fn start() -> std::result::Result<JoinHandle<()>, String> {
     let (ready, wait) = mpsc::channel();
@@ -69,26 +71,43 @@ struct Tray {
     window: HWND,
     folder: HANDLE,          // tells when a file in it was written
     paused: bool,
-    look: Option<(Palette, bool)>,   // of the icon: colours, and paused or not
+    look: Option<(Palette, bool)>,   // of the icon: colours, and paused or not; None: there is no icon
     icon: HICON,
+    tries: u32,              // to show it
+}
+
+/// Tells when a file in the folder of the settings was written.
+fn watch() -> HANDLE {
+    Config::directory().filter(|folder| std::fs::create_dir_all(folder).is_ok()).map_or(INVALID_HANDLE_VALUE, |folder| {
+        // SAFETY: the name ends with zero.
+        unsafe { FindFirstChangeNotificationW(wide(&folder).as_ptr(), 0, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE) }
+    })
+}
+
+/// For the settings page. The folder it writes to may be another one than the one that is watched, if the user has moved
+/// that to the recycle bin.
+pub fn saved() {
+    // SAFETY: the name ends with zero, the others are plain values; without such a window it only fails.
+    unsafe {
+        let window = FindWindowW(CLASS, null());
+        if !window.is_null() {   // it would go to our own thread
+            PostMessageW(window, SAVED, 0, 0);
+        }
+    }
 }
 
 impl Tray {
     fn new() -> std::result::Result<Tray, String> {
-        let window = create_window(w!("CatAndMouseTray"), Some(collect), 0)?;
+        let window = create_window(CLASS, Some(collect), 0)?;
         TRAY.store(window, Ordering::Release);
-        let folder = Config::directory().filter(|folder| std::fs::create_dir_all(folder).is_ok()).map_or(INVALID_HANDLE_VALUE, |folder| {
-            // SAFETY: the name ends with zero.
-            unsafe { FindFirstChangeNotificationW(wide(&folder).as_ptr(), 0, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE) }
-        });
         // SAFETY: plain values. The filter lets the taskbar reach us even if we run as administrator.
         unsafe {
             CoInitializeEx(null(), COINIT_MULTITHREADED as u32);
-            for message in [RegisterWindowMessageW(w!("TaskbarCreated")), ICON, BAR] {
+            for message in [RegisterWindowMessageW(w!("TaskbarCreated")), ICON, BAR, SAVED] {
                 ChangeWindowMessageFilterEx(window, message, MSGFLT_ALLOW, null_mut());
             }
         }
-        Ok(Tray { window, folder, paused: false, look: None, icon: null_mut() })
+        Ok(Tray { window, folder: watch(), paused: false, look: None, icon: null_mut(), tries: 0 })
     }
 
     fn run(&mut self) {
@@ -101,11 +120,19 @@ impl Tray {
             unsafe {
                 let handles = u32::from(self.folder != INVALID_HANDLE_VALUE);
                 // Saving is several changes in a row. Reading before the last one would be useless and in the way.
-                let patience = if written { 50 } else { INFINITE };
+                // And after signing in, the taskbar may be too busy to take our icon.
+                let patience = if written { 50 } else if self.look.is_none() && self.tries < 8 { 2000 << self.tries } else { INFINITE };
                 match MsgWaitForMultipleObjectsEx(handles, &self.folder, patience, QS_ALLINPUT, MWMO_INPUTAVAILABLE) {
                     WAIT_OBJECT_0 if handles > 0 => {
-                        FindNextChangeNotification(self.folder);
+                        if FindNextChangeNotification(self.folder) == 0 {   // somebody has deleted it
+                            FindCloseChangeNotification(self.folder);
+                            self.folder = watch();
+                        }
                         written = true;
+                    }
+                    WAIT_TIMEOUT if !written => {
+                        self.tries += 1;
+                        self.show_icon();
                     }
                     WAIT_TIMEOUT => {
                         written = false;
@@ -116,12 +143,23 @@ impl Tray {
                 }
             }
             super::pump();
-            for (message, w, l) in ARRIVED.take() {
+            // One at a time, as more of them arrive while the menu is open.
+            while let Some((message, w, l)) = ARRIVED.with_borrow_mut(|arrived| (!arrived.is_empty()).then(|| arrived.remove(0))) {
                 match message {
                     ICON => match l as u32 & 0xffff {
-                        WM_CONTEXTMENU | NIN_SELECT | NIN_KEYSELECT => self.menu(w as i16 as i32, (w >> 16) as i16 as i32),
+                        WM_CONTEXTMENU | NIN_SELECT | NIN_KEYSELECT => {
+                            self.menu(w as i16 as i32, (w >> 16) as i16 as i32);
+                            super::pump();   // Enter arrives twice
+                            ARRIVED.with_borrow_mut(|arrived| arrived.retain(|&(message, _, l)| message != ICON || l as u32 & 0xffff != NIN_KEYSELECT));
+                        }
                         _ => {}
                     },
+                    SAVED => {
+                        written = true;
+                        if self.folder == INVALID_HANDLE_VALUE {
+                            self.folder = watch();
+                        }
+                    }
                     BAR if w as u32 == ABN_FULLSCREENAPP => tell(&MAIN, super::LOOK, 0),
                     OTHER_SPEAKERS => if let Some(volume) = &mut volume { volume.attach() },
                     PAUSED => {
@@ -129,7 +167,7 @@ impl Tray {
                         self.show_icon();
                     }
                     TASKBAR_IS_NEW => {
-                        self.look = None;
+                        (self.look, self.tries) = (None, 0);
                         self.join_taskbar();
                         self.show_icon();
                     }
@@ -155,11 +193,10 @@ impl Tray {
             (data.uFlags, data.hIcon) = (NIF_ICON | NIF_TIP | NIF_SHOWTIP | NIF_MESSAGE, new);
             let tip = if look.1 { text().name_paused } else { text().name };
             tip.encode_utf16().zip(&mut data.szTip[..127]).for_each(|(from, to)| *to = from);
-            let shown = Shell_NotifyIconW(if self.look.is_some() { NIM_MODIFY } else { NIM_ADD }, &data);
-            if shown != 0 {   // otherwise there is no taskbar yet; it announces itself
+            // A busy taskbar may add the icon although the call has given up waiting. The next try then finds it there.
+            if self.look.is_none() && Shell_NotifyIconW(NIM_ADD, &data) != 0 || Shell_NotifyIconW(NIM_MODIFY, &data) != 0 {
                 data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
-                Shell_NotifyIconW(NIM_SETVERSION, &data);
-                self.look = Some(look);
+                self.look = (Shell_NotifyIconW(NIM_SETVERSION, &data) != 0).then_some(look);   // without it, clicks arrive in another way
             }
             DestroyIcon(std::mem::replace(&mut self.icon, new));
         }
@@ -207,7 +244,7 @@ impl Tray {
             match choice {
                 1 => {
                     AllowSetForegroundWindow(ASFW_ANY);
-                    spawn("--settings");
+                    spawn("--settings", true);
                 }
                 2 => tell(&MAIN, super::TOGGLE, 0),
                 3 => Autostart::set(!autostart),

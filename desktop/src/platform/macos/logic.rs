@@ -89,7 +89,24 @@ impl Hiding {
     }
 }
 
-pub struct Window { pub layer: i64, pub owner: i32, pub area: Area }
+pub struct Window { pub number: i64, pub layer: i64, pub owner: i32, pub area: Area }
+
+/// Of our own windows: kCGAssistiveTechHighWindowLevel. Menus, dragged things, other programs that show something above
+/// everything (1000), and the tools of the system for screenshots (1499) are below.
+pub const LEVEL: i64 = 1500;
+
+/// The system puts its questions for a password or a permission above all windows of programs, whatever their level says.
+/// There the user would see neither the cat nor the pointer. `windows` are those above ours; if ours are away because of
+/// such a question already, all windows, and `known` is its number. A window that lies above ours in spite of a lower level
+/// can only come from the system. Those with a higher one show something around the pointer, and those as large as the
+/// screen are only decoration.
+pub fn question(windows: &[Window], known: Option<i64>, display: &Display, at: (f64, f64)) -> Option<i64> {
+    let screen = &display.area;
+    windows.iter().find(|w| {
+        let everywhere = w.area.w >= screen.w && w.area.h >= screen.h;
+        w.layer < LEVEL && known.is_none_or(|number| number == w.number) && !everywhere && w.area.distance(at) == 0.0
+    }).map(|w| w.number)
+}
 
 const MENU_BAR_LAYER: i64 = 24;   // kCGMainMenuWindowLevel
 
@@ -118,7 +135,7 @@ mod tests {
     const SECOND: Display = Display { area: Area { x: 1512.0, y: -98.0, w: 1920.0, h: 1080.0 }, notch: 0.0, density: 1.0 };
     const GAME: i32 = 7;
 
-    fn window(layer: i64, x: f64, y: f64, w: f64, h: f64) -> Window { Window { layer, owner: GAME, area: Area { x, y, w, h } } }
+    fn window(layer: i64, x: f64, y: f64, w: f64, h: f64) -> Window { Window { number: 1, layer, owner: GAME, area: Area { x, y, w, h } } }
 
     #[test]
     fn flips_between_the_two_origins() {
@@ -240,6 +257,19 @@ mod tests {
         assert!(is_fullscreen(&[window(0, 1512.0, -98.0, 1920.0, 1080.0)], &SECOND, 1));
         assert!(!is_fullscreen(&[window(0, 1512.0, -98.0, 1920.0, 1080.0)], &MACBOOK, 1), "on the other screen");
         assert!(!is_fullscreen(&[window(0, 1512.0, -74.0, 1920.0, 1056.0)], &SECOND, 1), "only maximized");
+    }
+
+    #[test]
+    fn steps_aside_for_questions_of_the_system() {
+        let (question_at, inside) = (|number| Window { number, ..window(8, 600.0, 300.0, 300.0, 200.0) }, (700.0, 400.0));
+        assert_eq!(question(&[question_at(5)], None, &MACBOOK, inside), Some(5));
+        assert_eq!(question(&[question_at(5)], None, &MACBOOK, (100.0, 400.0)), None, "beside it");
+        assert_eq!(question(&[question_at(4), question_at(5)], Some(5), &MACBOOK, inside), Some(5));
+        assert_eq!(question(&[question_at(4)], Some(5), &MACBOOK, inside), None, "answered");
+        assert_eq!(question(&[window(1000, 600.0, 300.0, 300.0, 200.0)], None, &MACBOOK, inside), Some(1));
+        assert_eq!(question(&[window(1500, 650.0, 350.0, 100.0, 100.0)], None, &MACBOOK, inside), None, "a ring around the pointer");
+        assert_eq!(question(&[window(LEVEL, 650.0, 350.0, 100.0, 100.0)], None, &MACBOOK, inside), None, "another one");
+        assert_eq!(question(&[window(26, 0.0, 0.0, 1512.0, 982.0)], None, &MACBOOK, inside), None, "a decoration");
     }
 
     #[test]

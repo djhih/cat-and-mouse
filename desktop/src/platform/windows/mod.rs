@@ -17,6 +17,7 @@ mod scene;
 mod tray;
 mod volume;
 
+pub use tray::saved;
 use super::Result;
 use crate::app::{App, Desktop, Pause, Picture};
 use crate::{app, config::Config};
@@ -99,7 +100,7 @@ pub fn run() -> Result {
 pub fn special(arguments: &[String]) -> Result {
     let number = arguments.get(1).and_then(|n| n.parse().ok());
     match (arguments[0].as_str(), number) {
-        ("--guard", Some(process)) => spawn(&format!("--watch {process}")),
+        ("--guard", Some(process)) => spawn(&format!("--watch {process}"), false),
         ("--watch", Some(process)) => cursors::stand_guard(process),
         ("--quit", None) => quit(),
         _ => return Err(format!("? {}", arguments.join(" "))),
@@ -172,12 +173,12 @@ fn wide(text: impl AsRef<OsStr>) -> Vec<u16> { text.as_ref().encode_wide().chain
 fn last_error(what: &str) -> String { format!("{what}: {}", std::io::Error::last_os_error()) }
 fn program() -> PathBuf { std::env::current_exe().unwrap_or_default() }
 
-/// Starts this program again, with other arguments.
-fn spawn(arguments: &str) {
+/// Starts this program again, with other arguments. `feedback`: the pointer may tell that something is starting.
+fn spawn(arguments: &str, feedback: bool) {
     let mut command = wide(format!("\"{}\" {arguments}", program().display()));
     // SAFETY: the texts end with zero, and the handles that we get are closed at once.
     unsafe {
-        let start = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, ..zeroed() };
+        let start = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, dwFlags: if feedback { 0 } else { STARTF_FORCEOFFFEEDBACK }, ..zeroed() };
         // Some programs end everything they have started together with themselves, if we do not break away. Not all let us.
         [CREATE_BREAKAWAY_FROM_JOB, 0].into_iter().any(|flags| {
             let mut child: PROCESS_INFORMATION = zeroed();
@@ -278,13 +279,13 @@ const BUTTONS: [(VIRTUAL_KEY, u32); 5] = [(VK_LBUTTON, LEFT), (VK_RBUTTON, RIGHT
 
 fn read_input(handle: HRAWINPUT, news: &mut News) {
     // SAFETY: the structure is as large as it says; the call fails for fingers and pens, which send more.
-    let mouse = unsafe {
+    let (mouse, touchpad) = unsafe {
         let (mut input, mut size) = (zeroed::<RAWINPUT>(), size_of::<RAWINPUT>() as u32);
         let length = GetRawInputData(handle, RID_INPUT, (&raw mut input).cast(), &mut size, size_of::<RAWINPUTHEADER>() as u32);
         if length == u32::MAX || input.header.dwType != RIM_TYPEMOUSE {
             return;   // only a reason to see whether the pointer is still there
         }
-        input.data.mouse
+        (input.data.mouse, input.header.hDevice.is_null())
     };
     // SAFETY: plain numbers in every reading of the union.
     let (flags, data) = unsafe { (u32::from(mouse.Anonymous.Anonymous.usButtonFlags), f64::from(mouse.Anonymous.Anonymous.usButtonData as i16)) };
@@ -295,10 +296,13 @@ fn read_input(handle: HRAWINPUT, news: &mut News) {
     } else if flags & RI_MOUSE_HWHEEL != 0 {
         news.scrolled.1 += notch;
     }
+    // Unlike mice, a touchpad has exchanged the buttons already if the user wants that. button() will do it once more.
+    // SAFETY: plain value.
+    let exchanged = touchpad && unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
     for place in 0..BUTTONS.len() {
         for (bit, pressed) in [(1, true), (2, false)] {
             if flags >> (place * 2) & bit != 0 {
-                news.buttons.push((place, pressed));
+                news.buttons.push((if exchanged && place < 2 { 1 - place } else { place }, pressed));
             }
         }
     }
@@ -308,8 +312,11 @@ unsafe extern "system" fn event(_: HWINEVENTHOOK, event: u32, window: HWND, obje
     let changes = match (event, object) {
         (EVENT_SYSTEM_FOREGROUND | EVENT_SYSTEM_DESKTOPSWITCH, _) => true,
         (_, OBJID_CURSOR) => true,
-        // SAFETY: plain values; the window may be gone.
-        (EVENT_OBJECT_SHOW | EVENT_OBJECT_HIDE, OBJID_WINDOW) if child == 0 => unsafe { GetWindowLongPtrW(window, GWL_STYLE) as u32 & WS_CHILD == 0 },
+        // Not the parts of windows. Their style does not tell: the list of a combo box claims to be such a part, but is none.
+        (EVENT_OBJECT_SHOW | EVENT_OBJECT_HIDE, OBJID_WINDOW) if child == 0 => {
+            // SAFETY: plain values; null if the window is gone, which may have been an important one.
+            unsafe { [null_mut(), GetDesktopWindow()].contains(&GetAncestor(window, GA_PARENT)) }
+        }
         _ => false,
     };
     if !changes {
@@ -338,6 +345,13 @@ impl Desktop for Stage {
     fn hide_pointer(&mut self, hide: bool, specials: bool) { self.cursors.hide(hide, specials); }
 }
 
+impl Stage {
+    fn raise(&self) {
+        self.cat.raise();
+        self.dot.raise();
+    }
+}
+
 struct Program {
     window: HWND,
     timer: HANDLE,
@@ -353,6 +367,7 @@ struct Program {
     listening: bool,                // to the mouse and to what happens to other windows
     hooks: [HWINEVENTHOOK; EVENTS.len()],
     held: usize,                    // buttons, one bit each
+    pressed_at: Instant,            // the last one
     session_away: bool,
     display_off: bool,
     looked_at: Option<Instant>,     // for fullscreen programs
@@ -384,7 +399,7 @@ impl Program {
         let remote = unsafe { GetSystemMetrics(SM_REMOTESESSION) } != 0;   // every picture would go through the network
         Ok(Program {
             window, timer, app: App::new(Config::load()), stage, scene: Scene::new(), at: (i32::MIN, 0), moved_at: long_ago, seen_moving: long_ago,
-            unobserved: false, unexplained: None, listening: false, hooks: [null_mut(); EVENTS.len()], held: 0, session_away: remote, display_off: false,
+            unobserved: false, unexplained: None, listening: false, hooks: [null_mut(); EVENTS.len()], held: 0, pressed_at: long_ago, session_away: remote, display_off: false,
             looked_at: None, gate: now, due: Some(now),
         })
     }
@@ -435,8 +450,7 @@ impl Program {
             self.stage.cursors.again();
         }
         if news.raise {
-            self.stage.cat.raise();
-            self.stage.dot.raise();
+            self.stage.raise();
         }
         if let Some(window) = news.front {
             self.unobserved = self.scene.outranks_us(window as HWND);
@@ -537,7 +551,9 @@ impl Program {
         for &(place, pressed) in &news.buttons {
             self.button(place, pressed);
         }
-        for (place, (key, _)) in BUTTONS.into_iter().enumerate() {
+        // Windows only knows of a button after every program that listens before all others has agreed.
+        let certain = now - self.pressed_at > Duration::from_millis(150);
+        for (place, (key, _)) in BUTTONS.into_iter().enumerate().filter(|_| certain) {
             // Released while Windows did not tell us. The cat would drag the pointer along for ever.
             // SAFETY: plain values.
             if self.held >> place & 1 != 0 && unsafe { GetAsyncKeyState(i32::from(key)) } >= 0 {
@@ -549,10 +565,15 @@ impl Program {
                 self.app.scrolled(axis, delta);
             }
         }
-        let mut taken = self.scene.taken(at);
+        let (mut taken, topmost) = self.scene.under(at);
+        // Nothing tells that a window which was there already has gone above all others, as the taskbar does now and then.
+        if !topmost.is_null() && self.stage.cat.is_below(topmost) {
+            self.stage.raise();
+        }
         // Going fullscreen is announced, but not by all programs in the same way.
         if news.look || other || self.looked_at.is_none_or(|time| now - time > Duration::from_secs(1)) {
             self.looked_at = Some(now);
+            self.stage.cursors.check();
             self.app.pause(Pause::Fullscreen, self.scene.fullscreen());
         }
         if self.app.paused(Pause::Fullscreen) && !self.app.config().pause_in_fullscreen {
@@ -564,6 +585,9 @@ impl Program {
 
     fn button(&mut self, place: usize, pressed: bool) {
         self.held = self.held & !(1 << place) | usize::from(pressed) << place;
+        if pressed {
+            self.pressed_at = Instant::now();
+        }
         // Neither Raw Input nor the key codes know that the user has swapped the buttons.
         // SAFETY: plain value.
         let swapped = place < 2 && unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;

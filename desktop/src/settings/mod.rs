@@ -33,6 +33,9 @@ const CONNECTIONS: usize = 24;                          // at the same time; a p
 const TO_COME: Duration = Duration::from_secs(120);     // a browser may start slowly or ask for a profile first
 const TO_RETURN: Duration = Duration::from_secs(5);     // after the page was closed; it may only be loading again
 
+#[cfg(target_os = "macos")]
+unsafe extern "C" { fn _exit(status: i32) -> !; }
+
 struct Site {
     host: String,
     token: String,
@@ -70,14 +73,16 @@ fn serve(note: &Path) -> io::Result<Result> {
     });
     let url = format!("http://{}/{}/", site.host, site.token);
     write_private(note, &url)?;
-    let end = {
+    // On macOS the window is ours, so we know when it is closed. The connection would not do there: the system suspends
+    // pages that have not been seen for some minutes.
+    let end = (!cfg!(target_os = "macos")).then(|| {
         let (site, note) = (site.clone(), note.to_owned());
         thread::spawn(move || {
             let _visit = site.closed();   // still locked, so nobody is sent to a page that is about to end
             let _ = fs::remove_file(note);
             std::process::exit(0)         // even if open_page() still waits for the browser
         })
-    };
+    });
     thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(stream) = stream else {
@@ -91,7 +96,7 @@ fn serve(note: &Path) -> io::Result<Result> {
         }
     });
     let shown = platform::open_page(&url);
-    if shown.is_ok() {
+    if let Some(end) = end && shown.is_ok() {
         let _ = end.join();
     }
     let _ = fs::remove_file(note);
@@ -175,6 +180,13 @@ impl Site {
                 Err(error) => http::send(stream, "500 Internal Server Error", TEXT, Some(error.to_string().as_bytes())),
             },
             ("GET", Some("stay")) => self.stay(stream),
+            #[cfg(target_os = "macos")]
+            ("GET", Some("wait")) => {   // a newer start takes over with a window of its own; two of them would only be confusing
+                let _saved = locked(&self.saving);
+                // SAFETY: ends the process at once, without asking AppKit, which is busy in another thread.
+                unsafe { _exit(0) }
+            }
+            #[cfg(not(target_os = "macos"))]
             ("GET", Some("wait")) => {
                 locked(&self.visit).until = Instant::now() + TO_COME;
                 http::send(stream, "200 OK", "", Some(b""))
@@ -203,6 +215,8 @@ impl Site {
         let new = Config::parse(&(old.text() + changes));   // the last one counts
         if new != old {   // otherwise the cat would read the file for nothing
             new.save()?;
+            #[cfg(windows)]
+            platform::saved();
         }
         Ok(new)
     }
