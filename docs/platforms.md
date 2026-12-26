@@ -28,7 +28,8 @@ dist/build.sh        # 成品與 SHA256SUMS 在 dist/out
 兩個版本都有全部的功能：各種反應（包含調整音量時冒出 MEOW 對話框）、保留文字和連結等特殊形狀，以及在全螢幕、螢幕鎖定、
 遊戲鎖住游標時讓開。
 
-`.github/workflows/build.yml` 可以在 GitHub 上建置 Ubuntu 版並重跑這些測試，要手動啟動。**這份流程還沒有執行過**，只檢查過語法。
+每次更新 `main`，GitHub 都會照 `.github/workflows/build.yml` 重新建置 Ubuntu 版並重跑上面這些測試，第一次執行（2026-12-27）全部通過。
+KDE 版也會在當天的 Arch Linux 上建置並跑單元測試；需要顯示卡的 `tests/nested` 不在裡面。
 
 ## 安裝與移除
 

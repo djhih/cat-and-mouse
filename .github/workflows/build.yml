@@ -1,13 +1,23 @@
 # SPDX-FileCopyrightText: 2026 Cat and Mouse contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Builds and tries the versions for Ubuntu; the packages are at the bottom of the page of each run. The effect for KDE is
-# not built here, because it needs the KWin of Arch Linux.
-# The versions for Windows and macOS are postponed. Their jobs
-# show whether the pointer comes back on a real system. Look at the pictures as well, and at the warnings: they name what
-# the computers of GitHub did not allow to test.
+# Builds and tests the versions for KDE and Ubuntu; the packages for Ubuntu are at the bottom of the page of each run.
+# KDE is built on Arch Linux as it is on that day, so this also shows when a new KWin needs changes. The sessions of
+# tests/nested need a graphics card and are not run here.
+# The versions for Windows and macOS are postponed. Their jobs only run when somebody starts this workflow by hand and
+# ticks the box. They show whether the pointer comes back on a real system. Look at the pictures as well, and at the
+# warnings: they name what the computers of GitHub did not allow to test.
 name: build
 
-on: workflow_dispatch   # by hand only, until it has been seen to work
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      postponed:
+        description: Windows and macOS as well
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +34,16 @@ defaults:
     shell: bash
 
 jobs:
+  kde:
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    timeout-minutes: 30
+    steps:
+      - run: pacman -Syu --noconfirm --needed base-devel cmake extra-cmake-modules git kcmutils kwin rust && pacman -Q kwin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cmake -B build -DCMAKE_CXX_FLAGS="-Wall -Wextra -Werror" && cmake --build build -j "$(nproc)"
+      - run: ctest --test-dir build --output-on-failure
+
   ubuntu:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -63,7 +83,7 @@ jobs:
             build-dist/gnome/test
 
   windows:
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.postponed
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -122,7 +142,7 @@ jobs:
           path: pictures
 
   macos:
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.postponed
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
