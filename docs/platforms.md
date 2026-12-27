@@ -12,15 +12,14 @@
 
 不確定是 Wayland 還是 X11 時，在終端機執行 `echo $XDG_SESSION_TYPE`。
 
-目前沒有公開的下載點，要自己建置。Linux 上只需要 Docker；macOS 版只能在 Mac 上建置，見 [macOS 版說明](../desktop/macos/README.md#自己建置)：
+除了 KDE 版，都可以從[最新的發行版](https://github.com/djhih/cat-and-mouse/releases/latest)下載。KDE 版必須配合你電腦上的 KWin 版本，所以要自己建置，見 [README](../README.zh-TW.md#安裝)。
+
+想自己建置其他版本時，Linux 上只需要 Docker；macOS 版只能在 Mac 上建置，見 [macOS 版說明](../desktop/macos/README.md#自己建置)：
 
 ```sh
 dist/build.sh              # Ubuntu；成品與 SHA256SUMS 在 dist/out
 dist/build.sh windows      # Windows
 ```
-
-登入 GitHub 的人，也可以從 [`main` 的自動建置](https://github.com/djhih/cat-and-mouse/actions/workflows/build.yml?query=branch%3Amain+event%3Apush)
-下載成品，在每次執行的頁面底部，保留 90 天。只拿成功（綠色勾勾）的，也不要拿 pull request 的：那是用別人送來的程式碼建置的。
 
 ## Ubuntu 版怎麼檢查的
 
@@ -39,7 +38,7 @@ dist/build.sh windows      # Windows
 並在正常結束、強制結束和移除之後，確認一般游標回來了。
 
 - **Windows**：Windows 11、Windows Server 2022（桌面和 Windows 10 相同）與 2025，各八十多項；包含 100% 到 175% 的縮放、更換解析度、
-  鎖定螢幕，以及安裝、更新和移除。測試用的 Windows 11 是 ARM 版，以內建的模擬執行這個 x64 程式。自動建置的檔案用 Microsoft 的編譯器，
+  鎖定螢幕，以及安裝、更新和移除。測試用的 Windows 11 是 ARM 版，以內建的模擬執行這個 x64 程式。發行版的檔案用 Microsoft 的編譯器，
   `dist/build.sh windows` 做出來的用 MinGW；後者只在 Server 2025 上測。
 - **macOS**：15 與 26（各測 Apple 晶片和 Intel），以及 27（Apple 晶片），每個系統約六十項；包含真的「文字編輯」程式、Dock、系統的密碼對話框、
   螢幕截圖工具和關閉螢幕。macOS 26 的 Intel 測試機太慢，沒有測到「文字編輯」和系統的對話框；兩台 Intel 都沒有真的關掉螢幕。
@@ -71,7 +70,7 @@ gnome-extensions disable catandmouse@djhih.github.io
 sudo apt remove gnome-shell-extension-catandmouse
 ```
 
-不想用 `sudo` 的話，改用 `dist/out` 裡的 `.shell-extension.zip`，見 [GNOME 版說明](../gnome/README.md)。
+不想用 `sudo` 的話，改用 `gnome-shell-extension-catandmouse-1.0.0.zip`（自己建置時是 `dist/out` 裡的 `.shell-extension.zip`），見 [GNOME 版說明](../gnome/README.md)。
 
 ### Ubuntu，使用 X11 的桌面
 
@@ -95,7 +94,7 @@ rm -rf ~/.config/catandmouse ~/.config/autostart/catandmouse.desktop      # 個�
 
 執行安裝程式，或把 `.zip` 解壓縮後執行 `catandmouse.exe`。兩種都不需要管理員權限，只裝給目前的使用者。
 
-程式沒有數位簽章。從別處下載的檔案，Windows 會顯示「Windows 已保護您的電腦」：按「其他資訊」，再按「仍要執行」。
+程式沒有數位簽章。第一次打開下載的檔案時，Windows 會顯示「Windows 已保護您的電腦」：按「其他資訊」，再按「仍要執行」。
 如果 Windows 11 開著「智慧型應用程式控制」，就沒有這個選項，也就不能使用。
 
 貓咪在時鐘旁的圖示裡，通常收在小箭頭後面；按右鍵可以設定、暫停、設定登入時自動啟動和結束。再執行一次程式會打開設定頁。
@@ -109,7 +108,7 @@ rm -rf ~/.config/catandmouse ~/.config/autostart/catandmouse.desktop      # 個�
 ### 檔案的來源
 
 這些檔案沒有數位簽章，`apt` 也不會替你檢查單獨下載的 `.deb`。安裝時會以系統管理員身分執行套件裡的指令，所以來源不明的請不要安裝，
-最保險的是自己建置。從別處拿到檔案時，先和本專案 GitHub 頁面上的 `SHA256SUMS` 比對：Linux 用 `sha256sum 檔案`，
+最保險的是自己建置。從別處拿到檔案時，先和[發行版](https://github.com/djhih/cat-and-mouse/releases)裡的 `SHA256SUMS` 比對：Linux 用 `sha256sum 檔案`，
 macOS 用 `shasum -a 256 檔案`，Windows 在 PowerShell 用 `Get-FileHash 檔案`。
 
 ## 游標不見了怎麼辦

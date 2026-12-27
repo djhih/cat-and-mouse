@@ -79,26 +79,27 @@ sudo cmake --install build
 
 ### Ubuntu 26.10
 
-套件用 Docker 建置，成品在 `dist/out`：
+從[最新的發行版](https://github.com/djhih/cat-and-mouse/releases/latest)下載你的桌面用的套件，在它所在的資料夾裡安裝：
 
 ```sh
-dist/build.sh
-sudo apt install ./dist/out/gnome-shell-extension-catandmouse_1.0.0_all.deb   # GNOME，也就是預設的桌面
-sudo apt install ./dist/out/catandmouse_1.0.0_amd64.deb                       # Xfce、MATE、Cinnamon、i3 等使用 X11 的桌面
+sudo apt install ./gnome-shell-extension-catandmouse_1.0.0_all.deb   # GNOME，也就是預設的桌面
+sudo apt install ./catandmouse_1.0.0_amd64.deb                       # Xfce、MATE、Cinnamon、i3 等使用 X11 的桌面
 ```
+
+也可以用 `dist/build.sh` 自己建置，需要 Docker，成品在 `dist/out`。
 
 GNOME 要登出再登入，然後執行 `gnome-extensions enable catandmouse@djhih.github.io`。X11 的桌面從程式選單打開「貓與滑鼠」。
 游標不見時怎麼救回、設定和限制，見[各平台的說明](docs/platforms.md)。
 
 ### Windows 與 macOS
 
-```sh
-dist/build.sh windows       # 在有 Docker 的 Linux 上：安裝程式和免安裝的 .zip，在 dist/out
-desktop/macos/bundle.sh     # 在 Mac 上：Cat and Mouse.app，在 target/macos
-```
+從[最新的發行版](https://github.com/djhih/cat-and-mouse/releases/latest)下載：
 
-兩者都不需要管理員權限。它們沒有數位簽章，所以從別處下載的檔案第一次打開時會被系統擋下來。怎麼打開、設定和救回游標，
-見[各平台的說明](docs/platforms.md#windows)。
+- Windows：`CatAndMouse-1.0.0-windows-x64-setup.exe`，或免安裝的 `.zip`
+- macOS：`CatAndMouse-1.0.0-macos.zip`，先把程式移到「應用程式」檔案夾再打開
+
+兩者都不需要管理員權限。它們沒有數位簽章，所以第一次打開時會被系統擋下來。怎麼打開、設定和救回游標，
+見[各平台的說明](docs/platforms.md#windows)。想自己建置的話，在有 Docker 的 Linux 上執行 `dist/build.sh windows`，在 Mac 上執行 `desktop/macos/bundle.sh`。
 
 ## 桌面不正常時
 

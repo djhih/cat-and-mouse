@@ -78,13 +78,14 @@ version. Until then you simply see the ordinary pointer.
 
 ### Ubuntu 26.10
 
-The packages are built with Docker and end up in `dist/out`:
+Download the package for your desktop from the [latest release](https://github.com/djhih/cat-and-mouse/releases/latest) and install it in the folder where it is:
 
 ```sh
-dist/build.sh
-sudo apt install ./dist/out/gnome-shell-extension-catandmouse_1.0.0_all.deb   # GNOME, the ordinary session
-sudo apt install ./dist/out/catandmouse_1.0.0_amd64.deb                       # Xfce, MATE, Cinnamon, i3 and others on X11
+sudo apt install ./gnome-shell-extension-catandmouse_1.0.0_all.deb   # GNOME, the ordinary session
+sudo apt install ./catandmouse_1.0.0_amd64.deb                       # Xfce, MATE, Cinnamon, i3 and others on X11
 ```
+
+`dist/build.sh` makes both with Docker, in `dist/out`.
 
 For GNOME, log out and in again, then run `gnome-extensions enable catandmouse@djhih.github.io`. On X11, start "Cat and Mouse" from the menu.
 If the pointer is gone, press `Ctrl+Alt+F3`, log in, and run `gsettings set org.gnome.shell disable-user-extensions true` (GNOME) or `pkill catandmouse` (X11).
@@ -92,16 +93,17 @@ More about these versions is in [docs/platforms.md](docs/platforms.md) (Traditio
 
 ### Windows and macOS
 
-```sh
-dist/build.sh windows       # on Linux with Docker: an installer and a .zip that needs no installation, in dist/out
-desktop/macos/bundle.sh     # on a Mac: Cat and Mouse.app, in target/macos
-```
+Download from the [latest release](https://github.com/djhih/cat-and-mouse/releases/latest):
 
-Neither needs administrator rights. They are not signed, so the system blocks files that were downloaded from somewhere else when they are opened for
-the first time: on Windows choose "More info" and "Run anyway" (with Smart App Control of Windows 11 there is no such choice, and the program cannot be
+- Windows: `CatAndMouse-1.0.0-windows-x64-setup.exe`, or the `.zip`, which needs no installation
+- macOS: `CatAndMouse-1.0.0-macos.zip`; move the program to the Applications folder before you open it
+
+Neither needs administrator rights. They are not signed, so the system blocks them when they are opened for the first time: on Windows choose "More info" and "Run anyway" (with Smart App Control of Windows 11 there is no such choice, and the program cannot be
 used); on a Mac open it once, then allow it in System Settings > Privacy & Security, which asks for your password.
 If the pointer is gone, press Windows+R and run `"%LOCALAPPDATA%\Programs\CatAndMouse\catandmouse.exe" --quit` (without the installer, with the folder where
 you have put it), or sign out and in again. On a Mac, open the Terminal with Command+Space and run `killall catandmouse`.
+
+To build them yourself, run `dist/build.sh windows` on Linux with Docker, or `desktop/macos/bundle.sh` on a Mac.
 
 ## If the desktop misbehaves
 
