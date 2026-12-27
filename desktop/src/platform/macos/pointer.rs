@@ -6,8 +6,8 @@
 //! connection to the window server has the undocumented property SetsCursorInBackground, which many programs use to
 //! share a mouse between computers. If it disappears one day, the ordinary pointer simply stays beside the cat.
 //!
-//! The property is only there for the moment of the call. The hiding lasts without it. If it stayed, the system would ask
-//! this program for the pointer above our own small windows, which are always under the pointer: it would be an arrow
+//! The property belongs to a second connection, which has no windows. With it on the first one, the system would ask this
+//! program for the pointer above our own small windows, which are always under the pointer: it would be an arrow
 //! everywhere, and no text beam or hand of another program would ever be seen.
 //!
 //! The hiding belongs to the connection: if this program dies, however it dies, the window server drops the connection
@@ -19,7 +19,7 @@ use crate::app::Shape;
 use objc2::rc::Retained;
 use objc2_app_kit::NSCursor;
 use objc2_core_foundation::{CFBoolean, CFRetained, CFString, CGPoint, CGRect, CGSize, CFType};
-use objc2_core_graphics::{CGBitmapContextCreate, CGContext, CGDisplayHideCursor, CGDisplayShowCursor, CGImage, CGImageAlphaInfo, CGMainDisplayID};
+use objc2_core_graphics::{CGBitmapContextCreate, CGContext, CGImage, CGImageAlphaInfo};
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::time::{Duration, Instant};
 
@@ -39,11 +39,27 @@ unsafe fn find<F: Copy>(name: &CStr) -> Option<F> {
     (!address.is_null()).then(|| unsafe { std::mem::transmute_copy(&address) })
 }
 
-type Connection = unsafe extern "C" fn() -> c_int;
-type SetProperty = unsafe extern "C" fn(c_int, c_int, *const CFString, *const CFType) -> c_int;
+/// The second connection with its functions.
+struct Background { connection: c_int, hide: unsafe extern "C" fn(c_int) -> c_int, show: unsafe extern "C" fn(c_int) -> c_int }
+
+impl Background {
+    /// None if one of the functions is gone or refuses.
+    fn open() -> Option<Background> {
+        type NewConnection = unsafe extern "C" fn(*const c_void, *mut c_int) -> c_int;
+        type SetProperty = unsafe extern "C" fn(c_int, c_int, *const CFString, *const CFType) -> c_int;
+        // SAFETY: the types are those that other programs have used for many years. Key and value live longer than the call.
+        unsafe {
+            let (new, set) = (find::<NewConnection>(c"CGSNewConnection")?, find::<SetProperty>(c"CGSSetConnectionProperty")?);
+            let (hide, show) = (find(c"CGSHideCursor")?, find(c"CGSShowCursor")?);
+            let (key, value): (CFRetained<CFString>, &CFType) = (CFString::from_static_str("SetsCursorInBackground"), CFBoolean::new(true));
+            let mut connection = 0;
+            (new(std::ptr::null(), &mut connection) == 0 && set(connection, connection, &*key, value) == 0).then_some(Background { connection, hide, show })
+        }
+    }
+}
 
 pub struct Pointer {
-    background: Option<(Connection, SetProperty)>,
+    background: Option<Background>,
     hide: bool,
     specials: bool,
     hiding: Hiding,
@@ -62,10 +78,8 @@ impl Pointer {
     pub fn new() -> Pointer {
         // SAFETY: both functions take no arguments and return an int.
         let (seed, is_visible) = unsafe { (find(c"CGSCurrentCursorSeed"), find(c"CGCursorIsVisible")) };
-        // SAFETY: the types are those that programs such as Deskflow and lan-mouse have used for many years.
-        let background = unsafe { find::<Connection>(c"CGSMainConnectionID").zip(find::<SetProperty>(c"CGSSetConnectionProperty")) };
         Pointer {
-            background, hide: false, specials: true, hiding: Hiding::default(), asked: Instant::now(), shape: Shape::Arrow,
+            background: Background::open(), hide: false, specials: true, hiding: Hiding::default(), asked: Instant::now(), shape: Shape::Arrow,
             arrow: Look::of(&NSCursor::arrowCursor()), seed, last_seed: None, looked: Instant::now(), is_visible,
         }
     }
@@ -79,29 +93,21 @@ impl Pointer {
 
     /// Does what was wished for. To be called after every input as well, because the window server has a mind of its own.
     pub fn apply(&mut self) {
-        let hide = self.background.is_some() && self.hide && !(self.specials && self.shape == Shape::Special);
+        let Some(background) = &self.background else { return };
+        let hide = self.hide && !(self.specials && self.shape == Shape::Special);
         // SAFETY: see new().
         let visible = self.is_visible.map(|is_visible| unsafe { is_visible() } != 0);
         let Some((shows, hides)) = self.hiding.next(hide, visible, self.asked.elapsed()) else { return };
-        self.allow_in_background(true);
-        for _ in 0..shows {
-            CGDisplayShowCursor(CGMainDisplayID());
+        // SAFETY: our own connection, which stays open until the end of the process.
+        unsafe {
+            for _ in 0..shows {
+                (background.show)(background.connection);
+            }
+            if hides {
+                (background.hide)(background.connection);
+            }
         }
-        if hides {
-            CGDisplayHideCursor(CGMainDisplayID());
-        }
-        self.allow_in_background(false);
         self.asked = Instant::now();
-    }
-
-    /// Showing needs it as well: a show that the system refuses is counted all the same, and then not even the end of this
-    /// process brings the pointer back.
-    fn allow_in_background(&self, on: bool) {
-        if let Some((connection, set_property)) = self.background {
-            let (key, value): (CFRetained<CFString>, &CFType) = (CFString::from_static_str("SetsCursorInBackground"), CFBoolean::new(on));
-            // SAFETY: see new(); key and value live longer than the call.
-            unsafe { set_property(connection(), connection(), &*key, value) };
-        }
     }
 
     /// The pointer of the program under it, also while it is hidden. Without an answer it counts as an arrow: Apple has

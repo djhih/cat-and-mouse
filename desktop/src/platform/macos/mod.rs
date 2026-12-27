@@ -458,7 +458,8 @@ impl State {
             self.ask_at = now + Duration::from_millis(100);
             let own = self.stage.cat.number();
             self.question = logic::display_at(&self.displays, self.pointer).filter(|_| own.is_some() || self.question.is_some())
-                .and_then(|display| logic::question(&watch::windows(own), self.question.filter(|_| own.is_none()), display, self.pointer));
+                .and_then(|display| logic::question(&watch::windows(own), self.question.filter(|_| own.is_none()), display, self.pointer))
+                .filter(|&question| own.is_none_or(|own| watch::is_above(question, own)));
         }
         self.app.pause(Pause::Captured, self.captured || self.question.is_some());
     }

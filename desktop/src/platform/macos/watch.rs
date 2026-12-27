@@ -37,6 +37,18 @@ pub fn windows(above: Option<u32>) -> Vec<Window> {
     }).collect()
 }
 
+/// Whether another window lies above one of ours. No if one of them is not on the screen yet: asked for the windows above
+/// such a one, windows() tells all there are.
+pub fn is_above(other: i64, ours: u32) -> bool {
+    let Some(list) = CGWindowListCopyWindowInfo(CGWindowListOption::OptionOnScreenOnly, 0) else { return false };   // from front to back
+    // SAFETY: as above.
+    let list = unsafe { CFRetained::cast_unchecked::<CFArray<CFDictionary<CFString, CFType>>>(list) };
+    // SAFETY: a constant of the system.
+    let number = unsafe { kCGWindowNumber };
+    let place = |wanted| list.iter().position(|window| window.get(number).and_then(|value| value.downcast_ref::<CFNumber>().and_then(CFNumber::as_i64)) == Some(wanted));
+    place(other).zip(place(i64::from(ours))).is_some_and(|(other, ours)| other < ours)
+}
+
 /// kAudioHardwareServiceDeviceProperty_VirtualMainVolume: what the volume keys change, however many channels there are.
 const MAIN_VOLUME: u32 = u32::from_be_bytes(*b"vmvc");
 const SYSTEM: AudioObjectID = kAudioObjectSystemObject as AudioObjectID;
