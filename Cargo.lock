@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "catandmouse"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "block2",
  "catcore",
@@ -39,7 +39,7 @@ dependencies = [
 
 [[package]]
 name = "catcore"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "dispatch2"

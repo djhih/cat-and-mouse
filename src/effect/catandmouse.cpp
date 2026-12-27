@@ -170,7 +170,7 @@ void CatAndMouseEffect::reconfigure(ReconfigureFlags)
     using Config = CatAndMouseConfig;
     Config::self()->read();
     const auto coat = Cat::Coat(Config::palette());
-    m_palette = Cat::builtinPalette(coat, Config::style() == Config::EnumStyle::Inked);
+    m_palette = Cat::builtinPalette(coat, Cat::Style(Config::style()));
     if (coat == Cat::Coat::Custom) {
         m_palette.fur = Config::furColor().rgb();
         m_palette.patch = Config::patchColor().rgb();

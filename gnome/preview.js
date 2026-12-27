@@ -161,7 +161,7 @@ export const Stage = GObject.registerClass(class CatStage extends Gtk.Widget {
 
     /** Where the paws stand on the canvas. It depends on the direction, because the cat makes room for the pointer. */
     _footing(facing) {
-        const pixels = this._core.render({pose: Pose.IDLE, facing}, {inked: false, coat: 1}, CANVAS), [, first, , height] = outline(pixels, CANVAS);
+        const pixels = this._core.render({pose: Pose.IDLE, facing}, {style: 0, coat: 1}, CANVAS), [, first, , height] = outline(pixels, CANVAS);
         const bottom = first + height - 1, [left, , width] = outline(pixels, CANVAS, bottom - 13);
         return [left + width / 2, bottom - 6];
     }

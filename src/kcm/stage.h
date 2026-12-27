@@ -13,6 +13,8 @@ Cat::Actor &artist();
 
 // One still cat in the most telling moment of a pose, cut to its outline. For tiles and rows.
 QImage portrait(Cat::Pose pose, const Cat::Palette &palette, int size, qreal ratio);
+// Its face, which is where the drawing styles differ.
+QImage closeUp(const Cat::Palette &palette, int size, qreal ratio);
 
 class Stage : public QWidget
 {

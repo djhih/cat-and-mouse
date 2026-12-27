@@ -19,7 +19,7 @@ A small dot marks the exact spot you are pointing at, so you can still click pre
 | wait for a program | sits down and waits with you |
 | nothing | sits, sometimes stretches, and falls asleep after 15 seconds |
 
-It makes no sounds. Everything can be switched off or adjusted: six coats or your own colours, two drawing styles, size, dot, and each reaction.
+It makes no sounds. Everything can be switched off or adjusted: six coats or your own colours, four drawing styles, size, dot, and each reaction.
 
 ![Settings: looks](docs/images/settings-looks.png)
 
@@ -68,7 +68,7 @@ cmake --build build
 sudo cmake --install build
 ```
 
-Then open System Settings, search for "Desktop Effects", tick **Cat and Mouse** and apply. The button next to it opens the settings.
+Then open System Settings, search for "Desktop Effects", tick **Cat and Mouse** and apply. The button next to it opens the [settings](#settings).
 To pause the cat with a key, give one to "切換貓咪" (toggle the cat) under Shortcuts > KWin.
 
 **After every update of KWin, build and install it again** (`makepkg -sif`) and log in again. KWin only loads effects that were built for exactly its own
@@ -81,8 +81,8 @@ version. Until then you simply see the ordinary pointer.
 Download the package for your desktop from the [latest release](https://github.com/djhih/cat-and-mouse/releases/latest) and install it in the folder where it is:
 
 ```sh
-sudo apt install ./gnome-shell-extension-catandmouse_1.0.0_all.deb   # GNOME, the ordinary session
-sudo apt install ./catandmouse_1.0.0_amd64.deb                       # Xfce, MATE, Cinnamon, i3 and others on X11
+sudo apt install ./gnome-shell-extension-catandmouse_1.1.0_all.deb   # GNOME, the ordinary session
+sudo apt install ./catandmouse_1.1.0_amd64.deb                       # Xfce, MATE, Cinnamon, i3 and others on X11
 ```
 
 `dist/build.sh` makes both with Docker, in `dist/out`.
@@ -95,8 +95,8 @@ More about these versions is in [docs/platforms.md](docs/platforms.md) (Traditio
 
 Download from the [latest release](https://github.com/djhih/cat-and-mouse/releases/latest):
 
-- Windows: `CatAndMouse-1.0.0-windows-x64-setup.exe`, or the `.zip`, which needs no installation
-- macOS: `CatAndMouse-1.0.0-macos.zip`; move the program to the Applications folder before you open it
+- Windows: `CatAndMouse-1.1.0-windows-x64-setup.exe`, or the `.zip`, which needs no installation
+- macOS: `CatAndMouse-1.1.0-macos.zip`; move the program to the Applications folder before you open it
 
 Neither needs administrator rights. They are not signed, so the system blocks them when they are opened for the first time: on Windows choose "More info" and "Run anyway" (with Smart App Control of Windows 11 there is no such choice, and the program cannot be
 used); on a Mac open it once, then allow it in System Settings > Privacy & Security, which asks for your password.
@@ -104,6 +104,20 @@ If the pointer is gone, press Windows+R and run `"%LOCALAPPDATA%\Programs\CatAnd
 you have put it), or sign out and in again. On a Mac, open the Terminal with Command+Space and run `killall catandmouse`.
 
 To build them yourself, run `dist/build.sh windows` on Linux with Docker, or `desktop/macos/bundle.sh` on a Mac.
+
+## Settings
+
+| Desktop | How to open them |
+|---|---|
+| KDE Plasma | in System Settings, search for "Desktop Effects" and press the settings button in the row **Cat and Mouse**; or run `kcmshell6 kwin/effects/configs/kwin_catandmouse_config` |
+| Ubuntu, GNOME | run `gnome-extensions prefs catandmouse@djhih.github.io`, or use the Extensions app |
+| Ubuntu, X11 desktops | choose "Settings…" from the icon of the cat in the panel, or run `catandmouse --settings` |
+| Windows | right-click the icon of the cat next to the clock, often behind the small arrow, and choose "Settings"; or start the program once more |
+| macOS | click the cat in the menu bar and choose "Settings…" |
+
+Under "Looks" you choose the drawing style, the coat, the size and the dot. The styles are Sticker, Inked, No glint (without the white dot in the eyes) and No nose
+(without that dot and without a nose). On KDE press "Apply" afterwards; everywhere else changes take effect at once.
+The page for KDE is in Chinese: the first tab is 外觀 (Looks), and the styles are 貼紙, 插畫, 無白點 and 無鼻子, in the same order.
 
 ## If the desktop misbehaves
 

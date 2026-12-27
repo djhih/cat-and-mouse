@@ -34,6 +34,7 @@ main:has(#stage[hidden]) { grid-template-columns: minmax(0, 1fr); max-width: 560
 }
 #stage p { display: flex; justify-content: space-between; gap: 8px; margin: 0; }
 #stage canvas { width: calc(100% + 32px); margin: 0 -16px; height: 0; flex: 1; cursor: grab; touch-action: pan-y; border-radius: 20px; }
+#styles canvas { width: 48px; height: 48px; }
 #coats canvas { width: 60px; height: 60px; }
 .well canvas { width: 56px; height: 56px; }
 #stage canvas:active { cursor: grabbing; }
@@ -49,19 +50,18 @@ main:has(#stage[hidden]) { grid-template-columns: minmax(0, 1fr); max-width: 560
 .card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--card); }
 
 .segments { display: flex; background: var(--well); padding: 3px; }
-.segments > * { flex: 1; position: relative; padding: 5px 16px; border-radius: 99px; text-align: center; color: var(--muted); }
-.segments > [role=tab] { padding: 5px; }
+.segments > * { flex: 1; padding: 5px; border-radius: 99px; text-align: center; color: var(--muted); }
 .segments > :hover { color: var(--text); }
-.segments > :is([aria-selected=true], :has(:checked)) { background: var(--card); color: var(--text); font-weight: 600; }
+.segments > [aria-selected=true] { background: var(--card); color: var(--text); font-weight: 600; }
 input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 
-#coats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-#coats > label {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 87px; padding: 5px 0 4px;
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tiles > label {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0 4px; white-space: nowrap;
   border-radius: 12px; background: var(--well); color: var(--muted);
 }
-#coats > label:hover { background: var(--hover); color: var(--text); }
-#coats > label:has(:checked) { background: var(--chosen); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 2px var(--accent); }
+.tiles > label:hover { background: var(--hover); color: var(--text); }
+.tiles > label:has(:checked) { background: var(--chosen); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 2px var(--accent); }
 #colors { display: flex; flex-direction: column; justify-content: space-between; }
 
 .pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 5px; background: var(--well); white-space: nowrap; }
@@ -79,8 +79,7 @@ svg use { stroke: #000; stroke-width: 2; }
 
 .line { display: flex; align-items: center; gap: 14px; }
 .line > :first-child:not(label) { flex: none; min-width: 56px; }
-.line > .line, .line > .segments { flex: 1; }
-.line > .segments { flex: none; margin-left: auto; }
+.line > .line { flex: 1; }
 output { min-width: 58px; text-align: right; white-space: nowrap; }
 
 [role=switch] {

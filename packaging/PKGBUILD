@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Builds the project folder that contains this file; nothing is downloaded. Usage: makepkg -si
 pkgname=catandmouse
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc='KWin effect that turns the pointer into a cat that reacts to what you do'
 arch=(x86_64 aarch64)

@@ -18,7 +18,7 @@ bool cat_set_busy(CatCore *core, bool busy, int64_t now);
 bool cat_advance(CatCore *core, int64_t now, Output *out);
 bool cat_render(CatCore *core, Frame frame, Palette palette, uint32_t size, uint32_t *out);   // size x size premultiplied 0xAARRGGBB
 bool cat_render_dot(CatCore *core, uint32_t color, uint32_t size, uint32_t *out);
-Palette cat_palette(uint32_t coat, bool inked);
+Palette cat_palette(uint32_t coat, uint32_t style);
 Timing cat_timing(int32_t pose);
 Point cat_anchor(int32_t facing);
 }
@@ -27,7 +27,7 @@ static_assert(sizeof(Settings) == 16 && sizeof(Frame) == 32 && sizeof(Palette) =
 
 namespace Cat
 {
-Palette builtinPalette(Coat coat, bool inked) { return cat_palette(uint32_t(coat), inked); }
+Palette builtinPalette(Coat coat, Style style) { return cat_palette(uint32_t(coat), uint32_t(style)); }
 Timing timing(Pose pose) { return cat_timing(int32_t(pose)); }
 QPointF anchor(Facing facing)
 {

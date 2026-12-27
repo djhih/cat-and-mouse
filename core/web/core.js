@@ -101,14 +101,14 @@ export class Core {
     /**
      * The pixels of a square picture, premultiplied B, G, R, A. They are only valid until the next call.
      *
-     * @param {{inked: boolean, coat: number, colors?: number[]}} look - colors: fur, patch and eyes of a coat of one's own
+     * @param {{style: number, coat: number, colors?: number[]}} look - colors: fur, patch and eyes of a coat of one's own
      */
-    render({pose, frame = 0, facing = 0, spinner = -1, loudness = 0.8, tail = 0}, {inked, coat, colors}, size) {
+    render({pose, frame = 0, facing = 0, spinner = -1, loudness = 0.8, tail = 0}, {style, coat, colors}, size) {
         const address = this.#page + FRAME, palette = this.#page + PALETTE, view = this.#view;
         [pose, frame, facing, spinner].forEach((value, i) => view.setInt32(address + 4 * i, value, true));
         view.setFloat64(address + 16, loudness, true);
         view.setFloat64(address + 24, tail, true);
-        this.#c.cat_palette(palette, coat, inked);
+        this.#c.cat_palette(palette, coat, style);
         colors?.forEach((color, i) => view.setUint32(palette + 4 * i, color, true));
         return this.#picture(size, out => this.#c.cat_render(this.#core, address, palette, size, out));
     }

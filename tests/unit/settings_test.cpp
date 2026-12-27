@@ -7,6 +7,7 @@
 #include <KConfigGroup>
 #include <KPluginFactory>
 #include <KPluginMetaData>
+#include <QAbstractButton>
 #include <QColor>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -17,7 +18,7 @@
 
 using namespace Qt::StringLiterals;
 
-struct Entry { QString name, type; QVariant value; };   // value: one that is not the default
+struct Entry { QString name, type, usual; QVariant value; QStringList choices; };   // value: one that is not the default
 
 static QList<Entry> entries()
 {
@@ -25,21 +26,19 @@ static QList<Entry> entries()
     if (!file.open(QIODevice::ReadOnly))
         return {};
     QList<Entry> all;
-    QStringList choices;
     for (QXmlStreamReader xml(&file); !xml.atEnd();) {
         xml.readNext();
         if (!xml.isStartElement())
             continue;
         if (xml.name() == "entry"_L1) {
-            all << Entry{xml.attributes().value("name"_L1).toString(), xml.attributes().value("type"_L1).toString(), {}};
-            choices.clear();
+            all << Entry{xml.attributes().value("name"_L1).toString(), xml.attributes().value("type"_L1).toString(), {}, {}, {}};
         } else if (xml.name() == "choice"_L1) {
-            choices << xml.attributes().value("name"_L1).toString();
+            all.last().choices << xml.attributes().value("name"_L1).toString();
         } else if (xml.name() == "default"_L1) {
             Entry &entry = all.last();
-            const QString text = xml.readElementText();
+            const QString text = entry.usual = xml.readElementText();
             entry.value = entry.type == "Bool"_L1 ? QVariant(text != "true"_L1) : entry.type == "Int"_L1 ? QVariant(text.toInt() + 7)
-                : entry.type == "Enum"_L1 ? QVariant(choices.indexOf(text) ? 0 : 1) : QVariant(QColor(1, 2, 3));
+                : entry.type == "Enum"_L1 ? QVariant(entry.choices.indexOf(text) ? 0 : 1) : QVariant(QColor(1, 2, 3));
         }
     }
     return all;
@@ -118,6 +117,34 @@ private Q_SLOTS:
         const KConfig file(m_home.filePath(u"kwinrc"_s), KConfig::SimpleConfig);
         const KConfigGroup saved = file.group(u"Effect-catandmouse"_s);
         QCOMPARE(saved.keyList(), QStringList());
+    }
+
+    // Each choice has a button of its own at the right place, or else saving would replace it by another one.
+    void everyChoiceIsKept()
+    {
+        int tried = 0;
+        for (const Entry &entry : entries()) {
+            for (int i = 0; i < entry.choices.size(); ++i, ++tried) {
+                {
+                    KConfig file(m_home.filePath(u"kwinrc"_s), KConfig::SimpleConfig);
+                    file.group(u"Effect-catandmouse"_s).writeEntry(entry.name, entry.choices[i]);
+                }
+                const auto module = page();
+                QVERIFY(module.module);
+                auto *control = module->widget()->findChild<QWidget *>("kcfg_"_L1 + entry.name);
+                QCOMPARE(valueOf(control).read(control).toInt(), i);
+                QCOMPARE(control->findChildren<QAbstractButton *>().size(), entry.choices.size());
+                valueOf(control).write(control, i ? 0 : 1);   // away and back again
+                module->save();
+                valueOf(control).write(control, i);
+                module->save();
+                const KConfig file(m_home.filePath(u"kwinrc"_s), KConfig::SimpleConfig);
+                const KConfigGroup saved = file.group(u"Effect-catandmouse"_s);
+                QCOMPARE(saved.readEntry(entry.name, entry.usual), entry.choices[i]);   // the default is not written down
+            }
+            KConfig(m_home.filePath(u"kwinrc"_s), KConfig::SimpleConfig).deleteGroup(u"Effect-catandmouse"_s);
+        }
+        QCOMPARE(tried, 4 + 7);
     }
 
     void previewShowsWhatIsChosen()

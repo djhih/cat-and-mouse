@@ -18,5 +18,10 @@ pub use system::saved;
 #[allow(dead_code)]
 #[path = "macos/logic.rs"]
 mod macos_logic;
+/// And so is the icon for Windows, which has the face of the chosen style.
+#[cfg(all(test, not(any(windows, target_os = "macos"))))]
+#[allow(dead_code)]
+#[path = "../../windows/icon.rs"]
+mod windows_icon;
 
 pub type Result = std::result::Result<(), String>;

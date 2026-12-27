@@ -64,13 +64,20 @@ QImage portrait(Pose pose, const Cat::Palette &palette, int size, qreal ratio)
     return image.copy(outline(image));
 }
 
+QImage closeUp(const Cat::Palette &palette, int size, qreal ratio)
+{
+    const int pixels = qRound(size * ratio);
+    const qreal scale = pixels / 40.0;   // the same part of the canvas as in desktop/windows/icon.rs
+    return artist().render({.pose = Pose::Sit, .facing = Cat::Facing::Down}, palette, qRound(Cat::Canvas * scale)).copy(qRound(28 * scale), qRound(9.5 * scale), pixels, pixels);
+}
+
 // Where the paws stand on the canvas. It depends on the facing, because the cat makes room for the pointer.
 static QPointF footing(Cat::Facing facing)
 {
     static const auto points = [] {
         std::array<QPointF, Cat::FacingCount> points;
         for (int i = 0; i < Cat::FacingCount; ++i) {
-            const QImage cat = artist().render({.facing = Cat::Facing(i)}, Cat::builtinPalette(Cat::Coat::Black, false), Cat::Canvas);
+            const QImage cat = artist().render({.facing = Cat::Facing(i)}, Cat::builtinPalette(Cat::Coat::Black, Cat::Style::Sticker), Cat::Canvas);
             const int bottom = outline(cat).bottom();
             points[i] = {outline(cat.copy(0, bottom - 13, Cat::Canvas, 14)).center().x() + 0.5, bottom - 6.0};
         }

@@ -1,6 +1,6 @@
 [package]
 name = "catandmouse"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 license = "GPL-2.0-or-later"
 description = "Turns the mouse pointer into a cat that reacts to what you do (Windows, macOS, X11)"

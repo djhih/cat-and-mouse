@@ -4,11 +4,11 @@
 
 | 你的桌面 | 用哪個版本 | 狀態 |
 |---|---|---|
-| Ubuntu 26.10 預設的桌面（GNOME，Wayland） | GNOME Shell 擴充套件：`gnome-shell-extension-catandmouse_1.0.0_all.deb` | 已在容器裡測過 |
-| Ubuntu 26.10 上使用 X11 的桌面，例如 Xfce、MATE、Cinnamon、i3 | X11 程式：`catandmouse_1.0.0_amd64.deb` | 已在容器裡測過 |
+| Ubuntu 26.10 預設的桌面（GNOME，Wayland） | GNOME Shell 擴充套件：`gnome-shell-extension-catandmouse_1.1.0_all.deb` | 已在容器裡測過 |
+| Ubuntu 26.10 上使用 X11 的桌面，例如 Xfce、MATE、Cinnamon、i3 | X11 程式：`catandmouse_1.1.0_amd64.deb` | 已在容器裡測過 |
 | KDE Plasma 6.7、6.8（Wayland） | KWin 效果 | 見 [README](../README.zh-TW.md) |
-| Windows 10、11 | 安裝程式 `CatAndMouse-1.0.0-windows-x64-setup.exe`，或免安裝的 `.zip` | 已在 GitHub 的測試機上測過 |
-| macOS 15、26、27 | `CatAndMouse-1.0.0-macos.zip` | 已在 GitHub 的測試機上測過；13、14 沒有測過 |
+| Windows 10、11 | 安裝程式 `CatAndMouse-1.1.0-windows-x64-setup.exe`，或免安裝的 `.zip` | 已在 GitHub 的測試機上測過 |
+| macOS 15、26、27 | `CatAndMouse-1.1.0-macos.zip` | 已在 GitHub 的測試機上測過；13、14 沒有測過 |
 
 不確定是 Wayland 還是 X11 時，在終端機執行 `echo $XDG_SESSION_TYPE`。
 
@@ -53,7 +53,7 @@ KDE 版在當天的 Arch Linux 上建置並跑單元測試；需要顯示卡的 
 ### Ubuntu，預設的 GNOME 桌面
 
 ```sh
-sudo apt install ./gnome-shell-extension-catandmouse_1.0.0_all.deb
+sudo apt install ./gnome-shell-extension-catandmouse_1.1.0_all.deb
 ```
 
 登出再登入，然後啟用：
@@ -70,12 +70,12 @@ gnome-extensions disable catandmouse@djhih.github.io
 sudo apt remove gnome-shell-extension-catandmouse
 ```
 
-不想用 `sudo` 的話，改用 `gnome-shell-extension-catandmouse-1.0.0.zip`（自己建置時是 `dist/out` 裡的 `.shell-extension.zip`），見 [GNOME 版說明](../gnome/README.md)。
+不想用 `sudo` 的話，改用 `gnome-shell-extension-catandmouse-1.1.0.zip`（自己建置時是 `dist/out` 裡的 `.shell-extension.zip`），見 [GNOME 版說明](../gnome/README.md)。
 
 ### Ubuntu，使用 X11 的桌面
 
 ```sh
-sudo apt install ./catandmouse_1.0.0_amd64.deb
+sudo apt install ./catandmouse_1.1.0_amd64.deb
 ```
 
 從程式選單打開「貓與滑鼠」。面板上有圖示可以設定和結束；沒有圖示的面板，請對程式選單裡的項目按右鍵，

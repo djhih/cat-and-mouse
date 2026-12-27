@@ -226,7 +226,7 @@ void Segments::paintEvent(QPaintEvent *)
 
 QSize Tile::sizeHint() const
 {
-    return {MinimumWidth, PictureSize + fontMetrics().height() + 14};
+    return {qMax(pictureSize, QFontMetrics(strongFont(this)).horizontalAdvance(text())) + 12, pictureSize + fontMetrics().height() + 14};
 }
 
 void Tile::paintEvent(QPaintEvent *)
@@ -242,10 +242,10 @@ void Tile::paintEvent(QPaintEvent *)
         p.setBrush(Qt::NoBrush);
         p.drawRoundedRect(plate, 12, 12);
     }
-    picture.draw(p, {width() / 2.0, 6 + PictureSize / 2.0});
+    picture.draw(p, {width() / 2.0, 6 + pictureSize / 2.0});
     p.setPen(isChecked() || underMouse() ? tones.text : tones.muted);
     p.setFont(isChecked() ? strongFont(this) : font());
-    p.drawText(rect().adjusted(0, PictureSize + 6, 0, -6), Qt::AlignCenter, text());
+    p.drawText(rect().adjusted(0, pictureSize + 6, 0, -6), Qt::AlignCenter, text());
     drawRing(p, plate.adjusted(3, 3, -3, -3), 9, this, isChecked() && isMarked(parentWidget()));
 }
 

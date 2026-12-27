@@ -2,7 +2,7 @@
   "uuid": "catandmouse@djhih.github.io",
   "name": "Cat and Mouse 貓與滑鼠",
   "description": "Turns the pointer into a cat that reacts to what you do.\n把滑鼠游標換成一隻對操作有反應的貓。",
-  "version-name": "1.0.0",
+  "version-name": "1.1.0",
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "settings-schema": "org.gnome.shell.extensions.catandmouse",
   "url": "https://github.com/djhih/cat-and-mouse"

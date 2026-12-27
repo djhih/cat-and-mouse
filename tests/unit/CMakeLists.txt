@@ -2,16 +2,20 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
+# The tests never open a window; offscreen lets them run on a build machine without a display.
 function(catandmouse_test name)
     add_executable(${name} ${name}.cpp)
     target_link_libraries(${name} PRIVATE Qt6::Test ${ARGN})
     add_test(NAME ${name} COMMAND ${name})
-    # The tests never open a window; offscreen lets them run on a build machine without a display.
     set_tests_properties(${name} PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen TIMEOUT 60)
 endfunction()
 
 catandmouse_test(behavior_test cat)
 catandmouse_test(art_test cat)
+foreach(style RANGE 1 3)   # art_test itself takes the first drawing style
+    add_test(NAME art_test_style_${style} COMMAND art_test)
+    set_tests_properties(art_test_style_${style} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;STYLE=${style}" TIMEOUT 60)
+endforeach()
 
 # Loads the finished plugin of the settings page, as System Settings does.
 catandmouse_test(settings_test KF6::ConfigCore KF6::ConfigGui KF6::CoreAddons KF6::KCMUtils Qt6::DBus Qt6::Widgets)

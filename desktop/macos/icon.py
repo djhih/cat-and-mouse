@@ -18,7 +18,7 @@ class Frame(ctypes.Structure):
 
 
 class Palette(ctypes.Structure):
-    _fields_ = [(n, ctypes.c_uint32) for n in ("fur", "patch", "eye", "outline")] + [("inked", ctypes.c_bool)]
+    _fields_ = [(n, ctypes.c_uint32) for n in ("fur", "patch", "eye", "outline", "style")]
 
 
 SIT, DOWN, BLACK = 3, 6, 1
@@ -33,7 +33,7 @@ KINDS = {b"ic11": 32, b"ic12": 64, b"ic07": 128, b"ic13": 256, b"ic08": 256, b"i
 def draw(core, size):
     side = round(size * CAT)
     cat = (ctypes.c_uint32 * (side * side))()
-    if not core.cat_render(core.cat_new(), Frame(SIT, 0, DOWN, -1, 0, 0), core.cat_palette(BLACK, False), side, cat):
+    if not core.cat_render(core.cat_new(), Frame(SIT, 0, DOWN, -1, 0, 0), core.cat_palette(BLACK, 0), side, cat):
         sys.exit("the core cannot draw this")
     left, top = round(size / 2 - MIDDLE * side), round(size * 0.2 - HEAD * side)
     half, radius = size / 2 - MARGIN * size, RADIUS * size
@@ -63,7 +63,7 @@ def png(core, size):
 def main():
     core = ctypes.CDLL(str(Path(sys.argv[1]).resolve()))
     core.cat_new.restype = ctypes.c_void_p
-    core.cat_palette.restype, core.cat_palette.argtypes = Palette, [ctypes.c_uint32, ctypes.c_bool]
+    core.cat_palette.restype, core.cat_palette.argtypes = Palette, [ctypes.c_uint32, ctypes.c_uint32]
     core.cat_render.restype = ctypes.c_bool
     core.cat_render.argtypes = [ctypes.c_void_p, Frame, Palette, ctypes.c_uint32, ctypes.c_void_p]
     pictures = {size: png(core, size) for size in set(KINDS.values())}

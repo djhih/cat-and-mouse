@@ -28,7 +28,7 @@ export function readConfig(settings) {
 /** The look of a coat, as Core.render() takes it. */
 export function lookOf(config, coat = config.palette) {
     return {
-        inked: config.style === 1, coat,
+        style: config.style, coat,
         colors: coat === CUSTOM ? [config.furColor, config.patchColor, config.eyeColor].map(parseColor) : null,
     };
 }

@@ -13,7 +13,7 @@ class Frame(ctypes.Structure):
 
 
 class Palette(ctypes.Structure):
-    _fields_ = [(name, ctypes.c_uint32) for name in ("fur", "patch", "eye", "outline")] + [("inked", ctypes.c_bool)]
+    _fields_ = [(name, ctypes.c_uint32) for name in ("fur", "patch", "eye", "outline", "style")]
 
 
 core = ctypes.CDLL(os.path.abspath(sys.argv[1]))
@@ -26,7 +26,7 @@ cat = core.cat_new()
 
 def draw(size):
     pixels = ctypes.create_string_buffer(size * size * 4)
-    assert core.cat_render(cat, Frame(SIT, 0, DOWN_LEFT, -1, 0, 0), core.cat_palette(BLACK, False), size, pixels)
+    assert core.cat_render(cat, Frame(SIT, 0, DOWN_LEFT, -1, 0, 0), core.cat_palette(BLACK, 0), size, pixels)
     return Image.frombuffer("RGBa", (size, size), pixels.raw, "raw", "BGRa", 0, 1).convert("RGBA")
 
 

@@ -11,8 +11,8 @@ using namespace Cat;
 
 static constexpr qreal Scale = 1;
 
-static bool inked = false;   // main() runs all tests once with each style
-static Palette palette(Coat coat) { return builtinPalette(coat, inked); }
+static Style style;   // that of all pictures here, see main()
+static Palette palette(Coat coat) { return builtinPalette(coat, style); }
 static int frameCount(Pose pose) { return timing(pose).frames; }
 static QImage draw(const Frame &frame, const Palette &palette, qreal scale) { return Actor().render(frame, palette, qRound(Canvas * scale)); }
 
@@ -93,7 +93,7 @@ private Q_SLOTS:
 
     void palettes()
     {
-        const Palette custom{0x00ff00, 0x0000ff, 0xff0000, 0x000000, inked};
+        const Palette custom{0x00ff00, 0x0000ff, 0xff0000, 0x000000, style};
         QList<Palette> all{custom};
         for (Coat coat : {Coat::Calico, Coat::Black, Coat::Orange, Coat::Gray, Coat::Siamese, Coat::White})
             all << palette(coat);
@@ -116,10 +116,22 @@ private Q_SLOTS:
         }
     }
 
+    // Every style can be told from all others, also where it differs only in the face.
+    void styles()
+    {
+        for (int other = 0; other < StyleCount; ++other)
+            for (Coat coat : {Coat::Calico, Coat::Black})
+                for (Pose pose : {Pose::Idle, Pose::Walk, Pose::Run})   // with open eyes
+                    QCOMPARE(draw({.pose = pose}, palette(coat), Scale) == draw({.pose = pose}, builtinPalette(coat, Style(other)), Scale), Style(other) == style);
+        Palette unknown = palette(Coat::Black);
+        unknown.style = Style(99);   // as from a newer version
+        QVERIFY(!draw({}, unknown, Scale).isNull());
+    }
+
     // Stickers have a light rim for dark desktops and around it a faint dark edge for light ones.
     void stickerEdges()
     {
-        if (inked)
+        if (style == Style::Inked)
             return;
         for (int id = 0; id < int(Coat::Custom); ++id) {
             const QImage image = draw({}, palette(Coat(id)), Scale);
@@ -138,7 +150,7 @@ private Q_SLOTS:
     // The outline must stand out from both the fur and, for dark coats, a dark desktop.
     void outlineContrast()
     {
-        if (!inked)
+        if (style != Style::Inked)
             return;
         const auto luminance = [](const QColor &c) {
             const auto linear = [](float v) { return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f); };
@@ -346,12 +358,8 @@ private Q_SLOTS:
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
-    int failed = 0;
-    for (const bool each : {false, true}) {
-        inked = each;
-        ArtTest test;
-        failed += QTest::qExec(&test, argc, argv);
-    }
-    return failed;
+    style = Style(qEnvironmentVariableIntValue("STYLE"));   // ctest runs all of them, next to each other
+    ArtTest test;
+    return QTest::qExec(&test, argc, argv);
 }
 #include "art_test.moc"

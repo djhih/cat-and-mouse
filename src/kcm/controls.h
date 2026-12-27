@@ -95,8 +95,8 @@ private:
 class Tile : public Button
 {
 public:
-    using Button::Button;
-    static constexpr int PictureSize = 60, MinimumWidth = 104;
+    Tile(const QString &name, int pictureSize) : Button(name), pictureSize(pictureSize) {}
+    const int pictureSize;
     Picture picture;
 
 protected:

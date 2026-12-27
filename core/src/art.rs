@@ -18,27 +18,36 @@ pub enum Style {
     Sticker,
     /// Dark outlines around every part.
     Inked,
+    /// A sticker without the light in its eyes.
+    Matte,
+    /// The same without a nose: hardly more than a silhouette with eyes.
+    Shadow,
+}
+impl Style {
+    pub const ALL: [Style; 4] = [Style::Sticker, Style::Inked, Style::Matte, Style::Shadow];
+    /// By its place in the settings. Numbers without a style, as from a newer version, count as the first one.
+    pub fn of(number: u32) -> Style { Style::ALL.get(number as usize).copied().unwrap_or(Style::Sticker) }
 }
 
-/// Colours as 0xRRGGBB. `outline` is the rim of a sticker.
+/// Colours as 0xRRGGBB. `outline` is the rim of every style but Inked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Palette { pub fur: u32, pub patch: u32, pub eye: u32, pub outline: u32, pub style: Style }
 
 /// Calico, Black, Orange, Gray, Siamese, White; anything else is Calico.
 pub fn builtin_palette(id: u32, style: Style) -> Palette {
     let [fur, patch, eye, outline] = match (style, id) {
-        (Style::Sticker, 1) => [0x121115, 0x4a4752, 0xf0b23c, 0xfdfcf8],
-        (Style::Sticker, 2) => [0xef933a, 0xb45c1e, 0x2a1c18, 0xfdfcf8],
-        (Style::Sticker, 3) => [0x8d96a8, 0x5b6376, 0xf3c455, 0xfdfcf8],
-        (Style::Sticker, 4) => [0xe9d3b8, 0x5a3e36, 0x4b9fec, 0xfdfcf8],
-        (Style::Sticker, 5) => [0xe9e7f0, 0xb9b4c8, 0x459cc6, 0xfdfcf8],
-        (Style::Sticker, _) => [0xfbe6c8, 0xe28c3c, 0x2f2222, 0xfdfcf8],
         (Style::Inked, 1) => [0x353342, 0x4d4a60, 0x9ae8bc, 0x8c86ae],
         (Style::Inked, 2) => [0xf9b96e, 0xe08036, 0x5c8a3c, 0x4a2c1f],
         (Style::Inked, 3) => [0xbdc4d0, 0x8690a4, 0xe9b044, 0x363a47],
         (Style::Inked, 4) => [0xf8edde, 0x866050, 0x5aaaf0, 0x3d2b29],
         (Style::Inked, 5) => [0xffffff, 0xe4e0ec, 0x55a8cc, 0x504e60],
         (Style::Inked, _) => [0xfff4e2, 0xe79a4c, 0x3b2a2a, 0x3b2a2a],
+        (_, 1) => [0x121115, 0x4a4752, 0xf0b23c, 0xfdfcf8],
+        (_, 2) => [0xef933a, 0xb45c1e, 0x2a1c18, 0xfdfcf8],
+        (_, 3) => [0x8d96a8, 0x5b6376, 0xf3c455, 0xfdfcf8],
+        (_, 4) => [0xe9d3b8, 0x5a3e36, 0x4b9fec, 0xfdfcf8],
+        (_, 5) => [0xe9e7f0, 0xb9b4c8, 0x459cc6, 0xfdfcf8],
+        _ => [0xfbe6c8, 0xe28c3c, 0x2f2222, 0xfdfcf8],
     };
     Palette { fur, patch, eye, outline, style }
 }
@@ -201,6 +210,7 @@ struct Puppet<'r> {
     iris: Color,
     outline: Color,
     coat: Coat,
+    style: Style,
     layer: Layer,
     lines: Color,       // of the face
     pointer: P2,        // relative to the ground point
@@ -233,7 +243,7 @@ impl Puppet<'_> {
         let outline = if layer == Layer::Ink { distinct(palette.outline, palette.fur) } else { Color::rgb(palette.outline) };
         let lines = match layer { Layer::Ink => outline, _ if fur.lightness() < 0.3 => iris, _ => Color::rgb(0x2f2222) };
         Puppet {
-            r, fur, patch: Color::rgb(palette.patch), iris, outline, coat: coat_of(palette), layer, lines, pointer, heading, body, hip, chest, spine, flank,
+            r, fur, patch: Color::rgb(palette.patch), iris, outline, coat: coat_of(palette), style: palette.style, layer, lines, pointer, heading, body, hip, chest, spine, flank,
             back: spine.cross(flank), skull: Ball { centre: body.rotate(r.head), radii: v3(16.0, 18.0, 15.2), turn },
         }
     }
@@ -552,7 +562,9 @@ impl Puppet<'_> {
             let (size, stretch) = match (bold, wide) { (true, true) => (12.0, 1.25), (true, false) => (10.0, 1.25), (false, true) => (8.0, 1.4), (false, false) => (5.0, 2.1) };
             p.fill(&skull.spot(middle, size, stretch), Color::rgb(0x221c26));
         }
-        p.fill(&Path::ellipse(flat(skull.point(direction(yaw, 6.0))) + p2(-0.9, -0.4), 1.25, 1.25), Color::WHITE);
+        if matches!(self.style, Style::Sticker | Style::Inked) {
+            p.fill(&Path::ellipse(flat(skull.point(direction(yaw, 6.0))) + p2(-0.9, -0.4), 1.25, 1.25), Color::WHITE);
+        }
     }
 
     fn head(&self, p: &mut Painter) {
@@ -633,7 +645,9 @@ impl Puppet<'_> {
                 self.face_line(p, [(0.0, -19.0), (5.0 * s, -29.0), (11.0 * s, -23.0)], 0.0, 1.6, self.lines);
             }
         }
-        p.fill(&skull.spot(nose, 6.5, 0.75), Color::rgb(0xee8690));
+        if self.style != Style::Shadow {
+            p.fill(&skull.spot(nose, 6.5, 0.75), Color::rgb(0xee8690));
+        }
     }
 }
 
@@ -718,7 +732,7 @@ pub fn render(spec: &FrameSpec, palette: &Palette, size: usize, scratch: &mut Sc
     if matches!(pose, Pose::Idle | Pose::Walk | Pose::Run) {   // or for the tail behind
         ground.x -= 5.5 * free * tail.max(0.0) * f64::from(to_viewer.to_radians()).cos().powi(2);
     }
-    let sticker = palette.style == Style::Sticker;
+    let sticker = palette.style != Style::Inked;
     let accent = Color::rgb(if sticker { 0xf2a51f } else { 0x4a90d9 });
     let canvas = Map::NONE.scaled(scale, scale);
     if pose == Pose::SpinFall && rig.spin < 1.0 {

@@ -89,6 +89,7 @@ const tests = {
 
   async 'several starts'() {
     const first = start('Size=90\n'), old = await first.address();
+    await until('its page', () => existsSync('/tmp/opened') && readFileSync('/tmp/opened', 'utf8').includes(old));   // or it would show up later
     await first.kill();
     check('a killed one leaves its note', existsSync(first.note));
     rmSync('/tmp/opened', { force: true });
@@ -110,7 +111,7 @@ const tests = {
     await page.ready();
     check('looking does not write', program.text, '');
     check('language', await run('document.documentElement.lang'), 'zh-Hant-TW');
-    for (const [name, value] of [['Style', 1], ['Style', 0], ['Palette', 0], ['Palette', 2], ['Palette', 3], ['Palette', 4], ['Palette', 5], ['Palette', 1], ['Palette', 6]]) {
+    for (const [name, value] of [['Style', 1], ['Style', 2], ['Style', 3], ['Style', 0], ['Palette', 0], ['Palette', 2], ['Palette', 3], ['Palette', 4], ['Palette', 5], ['Palette', 1], ['Palette', 6]]) {
       await click(`label:has(> [name=${name}][value="${value}"])`);
       await saved(name, String(value));
     }
@@ -274,7 +275,7 @@ const tests = {
     await plain.shot('plain.png'), await plain.close();
     for (const [name, tab, act, options] of [
       ['looks', 0, 0, { scale: 2, language: 'zh-TW' }], ['reactions', 1, 7, { scale: 2, language: 'zh-TW' }], ['compatibility', 2, 9, { scale: 2, language: 'zh-TW' }],
-      ['dark', 0, 2, { scale: 1.25, dark: true }], ['narrow', 0, 4, { width: 760, height: 620 }], ['zoomed', 0, 2, { scale: 5 }], ['narrowest', 1, 11, { width: 420, height: 1080, dark: true, language: 'zh-TW' }],
+      ['dark', 0, 2, { scale: 1.25, dark: true }], ['narrow', 0, 4, { width: 760, height: 620 }], ['zoomed', 0, 2, { scale: 5 }], ['largest', 0, 2, { width: 420, height: 300, scale: 12.5 }], ['narrowest', 1, 11, { width: 420, height: 1080, dark: true, language: 'zh-TW' }],
     ]) {
       const page = await chrome.page(address, options);
       await page.ready(), await page.run(`document.querySelector('#tab${tab}').click()`), await page.run(`document.querySelectorAll('#acts button')[${act}].click()`), await sleep(500);

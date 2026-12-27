@@ -28,6 +28,7 @@ public:
 
 private:
     void addLooks(QVBoxLayout *page);
+    void addStyles(QBoxLayout *card);
     void addCoats(QBoxLayout *card);
     void addReactions(QVBoxLayout *page);
     void addCompatibility(QVBoxLayout *page);
@@ -37,7 +38,7 @@ private:
 
     Stage *m_stage = new Stage;
     Choice *m_style, *m_coat;
-    QList<Tile *> m_tiles;
+    QList<Tile *> m_styles, m_coats;
     ColorPill *m_fur, *m_patch, *m_eyes, *m_dotColor;
     Slider *m_dotSize;
     SwitchRow *m_dot;
@@ -138,15 +139,10 @@ CatAndMouseEffectConfig::CatAndMouseEffectConfig(QObject *parent, const KPluginM
 void CatAndMouseEffectConfig::addLooks(QVBoxLayout *page)
 {
     QBoxLayout *card = addCard(page, 12);
-    m_style = bound(u"Style"_s, new Segments(u"畫風"_s, {u"貼紙"_s, u"插畫"_s}));   // order as in catandmouse.kcfg
-    auto *style = new QHBoxLayout;
-    style->addWidget(new QLabel(u"畫風"_s), 1);
-    style->addWidget(m_style);
-    card->addLayout(style);
+    addStyles(card);
     addCoats(card);
     auto *size = bound(u"Size"_s, new Slider(u"大小"_s));
     addSlider(card, size, u" 像素"_s);
-    connect(m_style, &Choice::valueChanged, this, &CatAndMouseEffectConfig::updateLook);
     connect(size, &QAbstractSlider::valueChanged, m_stage, &Stage::setSize);
 
     card = addCard(page, 10);
@@ -166,16 +162,32 @@ void CatAndMouseEffectConfig::addLooks(QVBoxLayout *page)
     page->addStretch();
 }
 
+void CatAndMouseEffectConfig::addStyles(QBoxLayout *card)
+{
+    m_style = bound(u"Style"_s, new Choice);
+    m_style->setAccessibleName(u"畫風"_s);
+    auto *tiles = new QHBoxLayout(m_style);
+    tiles->setContentsMargins({});
+    tiles->setSpacing(8);
+    for (const QString &name : {u"貼紙"_s, u"插畫"_s, u"無白點"_s, u"無鼻子"_s}) {   // order as in catandmouse.kcfg
+        m_styles.append(new Tile(name, 50));
+        m_style->add(m_styles.last());
+        tiles->addWidget(m_styles.last(), 1);
+    }
+    connect(m_style, &Choice::valueChanged, this, &CatAndMouseEffectConfig::updateLook);
+    card->addWidget(m_style);
+}
+
 void CatAndMouseEffectConfig::addCoats(QBoxLayout *card)
 {
     m_coat = bound(u"Palette"_s, new Choice);
     m_coat->setAccessibleName(u"毛色"_s);
     auto *tiles = new QGridLayout(m_coat);
     for (const QString &name : {u"三花"_s, u"黑貓"_s, u"橘貓"_s, u"灰貓"_s, u"暹羅貓"_s, u"白貓"_s, u"自訂"_s}) {   // order as in catandmouse.kcfg
-        auto *tile = new Tile(name);
+        auto *tile = new Tile(name, 60);
         m_coat->add(tile);
-        tiles->addWidget(tile, m_tiles.size() / 4, m_tiles.size() % 4);
-        m_tiles.append(tile);
+        tiles->addWidget(tile, m_coats.size() / 4, m_coats.size() % 4);
+        m_coats.append(tile);
     }
     connect(m_coat, &Choice::valueChanged, this, &CatAndMouseEffectConfig::updateLook);
 
@@ -200,7 +212,7 @@ void CatAndMouseEffectConfig::addCoats(QBoxLayout *card)
         grid->setContentsMargins({});
         grid->setSpacing(8);
         for (int i = 0; i < 4; ++i) {
-            grid->setColumnMinimumWidth(i, Tile::MinimumWidth);
+            grid->setColumnMinimumWidth(i, 104);   // of both grids, so that they stay in line
             grid->setColumnStretch(i, 1);
         }
         for (int i = 0; i < 2; ++i)
@@ -255,18 +267,25 @@ void CatAndMouseEffectConfig::addCompatibility(QVBoxLayout *page)
 
 void CatAndMouseEffectConfig::updateLook()
 {
-    const bool inked = m_style->value() == 1;
-    Cat::Palette custom = Cat::builtinPalette(Cat::Coat::Custom, inked);
-    custom.fur = m_fur->color().rgb();
-    custom.patch = m_patch->color().rgb();
-    custom.eye = m_eyes->color().rgb();
-    const auto paletteOf = [&](Cat::Coat coat) { return coat == Cat::Coat::Custom ? custom : Cat::builtinPalette(coat, inked); };
+    const auto coat = Cat::Coat(m_coat->value());
+    const auto paletteOf = [this](Cat::Coat coat, Cat::Style style) {
+        Cat::Palette palette = Cat::builtinPalette(coat, style);
+        if (coat == Cat::Coat::Custom) {
+            palette.fur = m_fur->color().rgb();
+            palette.patch = m_patch->color().rgb();
+            palette.eye = m_eyes->color().rgb();
+        }
+        return palette;
+    };
     const auto wear = [](Picture &picture, Pose pose, const Cat::Palette &palette, int size) {
         picture.set([=](qreal ratio) { return portrait(pose, palette, size, ratio); });
     };
-    const Cat::Palette chosen = paletteOf(Cat::Coat(m_coat->value()));
-    for (int i = 0; i < m_tiles.size(); ++i)
-        wear(m_tiles[i]->picture, Pose::Idle, paletteOf(Cat::Coat(i)), Tile::PictureSize);
+    const auto style = Cat::Style(m_style->value());
+    const Cat::Palette chosen = paletteOf(coat, style);
+    for (int i = 0; i < m_styles.size(); ++i)
+        m_styles[i]->picture.set([look = paletteOf(coat, Cat::Style(i)), size = m_styles[i]->pictureSize](qreal ratio) { return closeUp(look, size, ratio); });
+    for (int i = 0; i < m_coats.size(); ++i)
+        wear(m_coats[i]->picture, Pose::Idle, paletteOf(Cat::Coat(i), style), m_coats[i]->pictureSize);
     for (const auto &[pose, face] : m_faces)
         wear(face->picture, pose, chosen, RowFace::PictureSize);
     m_stage->setLook(chosen);

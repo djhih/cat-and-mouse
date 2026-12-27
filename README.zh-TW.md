@@ -19,7 +19,7 @@
 | 等待程式 | 坐著陪你等 |
 | 停下來 | 坐下、偶爾伸懶腰，15 秒後睡著 |
 
-牠不會發出聲音。每一項都可以調整或關掉：六種毛色或自訂顏色、兩種畫風、大小、圓點，以及每一種反應。
+牠不會發出聲音。每一項都可以調整或關掉：六種毛色或自訂顏色、四種畫風、大小、圓點，以及每一種反應。
 
 ![設定頁：外觀](docs/images/settings-looks.png)
 ![設定頁：互動](docs/images/settings-reactions.png)
@@ -70,7 +70,7 @@ cmake --build build
 sudo cmake --install build
 ```
 
-接著打開「系統設定」，搜尋「桌面效果」，勾選**貓與滑鼠**並套用。旁邊的按鈕可以打開設定頁。
+接著打開「系統設定」，搜尋「桌面效果」，勾選**貓與滑鼠**並套用。旁邊的按鈕可以打開[設定](#設定)。
 想用按鍵暫時開關貓咪，在「快捷鍵」的 KWin 底下替「切換貓咪」指定一個按鍵。
 
 **每次更新 KWin 之後都要重新建置**（`makepkg -sif`），再重新登入。KWin 只載入為同一個版本建置的效果；在那之前，你只會看到一般游標，桌面不受影響。
@@ -82,8 +82,8 @@ sudo cmake --install build
 從[最新的發行版](https://github.com/djhih/cat-and-mouse/releases/latest)下載你的桌面用的套件，在它所在的資料夾裡安裝：
 
 ```sh
-sudo apt install ./gnome-shell-extension-catandmouse_1.0.0_all.deb   # GNOME，也就是預設的桌面
-sudo apt install ./catandmouse_1.0.0_amd64.deb                       # Xfce、MATE、Cinnamon、i3 等使用 X11 的桌面
+sudo apt install ./gnome-shell-extension-catandmouse_1.1.0_all.deb   # GNOME，也就是預設的桌面
+sudo apt install ./catandmouse_1.1.0_amd64.deb                       # Xfce、MATE、Cinnamon、i3 等使用 X11 的桌面
 ```
 
 也可以用 `dist/build.sh` 自己建置，需要 Docker，成品在 `dist/out`。
@@ -95,11 +95,24 @@ GNOME 要登出再登入，然後執行 `gnome-extensions enable catandmouse@djh
 
 從[最新的發行版](https://github.com/djhih/cat-and-mouse/releases/latest)下載：
 
-- Windows：`CatAndMouse-1.0.0-windows-x64-setup.exe`，或免安裝的 `.zip`
-- macOS：`CatAndMouse-1.0.0-macos.zip`，先把程式移到「應用程式」檔案夾再打開
+- Windows：`CatAndMouse-1.1.0-windows-x64-setup.exe`，或免安裝的 `.zip`
+- macOS：`CatAndMouse-1.1.0-macos.zip`，先把程式移到「應用程式」檔案夾再打開
 
 兩者都不需要管理員權限。它們沒有數位簽章，所以第一次打開時會被系統擋下來。怎麼打開、設定和救回游標，
 見[各平台的說明](docs/platforms.md#windows)。想自己建置的話，在有 Docker 的 Linux 上執行 `dist/build.sh windows`，在 Mac 上執行 `desktop/macos/bundle.sh`。
+
+## 設定
+
+| 桌面 | 怎麼打開 |
+|---|---|
+| KDE Plasma | 在「系統設定」搜尋「桌面效果」，按「貓與滑鼠」那一列的設定按鈕；或執行 `kcmshell6 kwin/effects/configs/kwin_catandmouse_config` |
+| Ubuntu，GNOME | 執行 `gnome-extensions prefs catandmouse@djhih.github.io`，或用「擴充套件」程式 |
+| Ubuntu，使用 X11 的桌面 | 從面板上的貓咪圖示選「設定…」，或執行 `catandmouse --settings` |
+| Windows | 在時鐘旁的貓咪圖示上按右鍵，選「設定」（圖示通常收在小箭頭後面）；或再執行一次程式 |
+| macOS | 按選單列上的貓咪，選「設定…」 |
+
+「外觀」裡可以選畫風、毛色、大小和圓點。畫風有四種：貼紙、插畫、無白點（眼睛裡沒有白點）、無鼻子（沒有白點，也沒有鼻子）。
+KDE 改完要按「套用」，其他桌面會立即生效。
 
 ## 桌面不正常時
 

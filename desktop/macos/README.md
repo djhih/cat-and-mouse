@@ -18,7 +18,7 @@ desktop/macos/bundle.sh
 
 ## 打開下載的版本
 
-從[最新的發行版](https://github.com/djhih/cat-and-mouse/releases/latest)下載 `CatAndMouse-1.0.0-macos.zip`。
+從[最新的發行版](https://github.com/djhih/cat-and-mouse/releases/latest)下載 `CatAndMouse-1.1.0-macos.zip`。
 
 這個程式沒有經過 Apple 驗證（需要每年付費的開發者帳號），所以從網路下載後第一次打開時，macOS 會說無法驗證，並建議丟到垃圾桶。
 如果你信任來源：

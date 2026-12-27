@@ -512,9 +512,13 @@ def settings():
         looks[name] = portrait()
         kwin.snap(f'palette {name}')
     check('palettes all look different', all(not same(looks[a], looks[b]) for a in looks for b in looks if a != b))
-    kwin.configure(Style='Inked', Palette='Black')
-    check('styles look different', not same(portrait(), looks['Black']))
-    kwin.snap('style inked')
+    kwin.configure(Palette='Black')
+    drawn = [looks['Black']]
+    for style in 'Inked', 'Matte', 'Shadow':
+        kwin.configure(Style=style)
+        drawn.append(portrait())
+        kwin.snap(f'style {style}')
+    check('styles look different', all(not same(a, b) for i, a in enumerate(drawn) for b in drawn[:i]))
     kwin.configure(Style='Sticker')
     check('and can be changed back', same(portrait(), looks['Black']))
     kwin.configure(Palette='Custom', FurColor='255,0,255', PatchColor='0,255,0', EyeColor='0,0,255')

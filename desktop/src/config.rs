@@ -26,6 +26,9 @@ macro_rules! config {
                         _ => {}
                     }
                 }
+                if config.style as usize >= Style::ALL.len() {   // of a newer version
+                    config.style = 0;
+                }
                 config
             }
             pub fn text(&self) -> String {
@@ -58,8 +61,8 @@ impl Value for u32 {
 }
 
 config! {
-    /// 0 sticker, 1 inked
-    style "Style" u32 = 0 (0 ..= 1);
+    /// The place in Style::ALL
+    style "Style" u32 = 0;
     /// 0 calico, 1 black, 2 orange, 3 gray, 4 siamese, 5 white, 6 custom
     palette "Palette" u32 = 1 (0 ..= 6);
     fur "FurColor" u32 = 0xfff4e2;
@@ -85,8 +88,7 @@ config! {
 
 impl Config {
     pub fn colors(&self) -> Palette {
-        let style = if self.style == 1 { Style::Inked } else { Style::Sticker };
-        let palette = builtin_palette(self.palette, style);
+        let palette = builtin_palette(self.palette, Style::of(self.style));
         if self.palette == CUSTOM { Palette { fur: self.fur, patch: self.patch, eye: self.eye, ..palette } } else { palette }
     }
 
@@ -135,6 +137,8 @@ mod tests {
     #[test]
     fn repairs_bad_values() {
         let config = Config::parse("Size=100000\nDotSize=-3\nPalette=99\nStyle=x\nDotColor=#zz\nFurColor=#ff8000\nnonsense\n=\nSleepAfter=999999999999\nShowDot=maybe\n Size = 90 \n");
+        assert_eq!(Config::parse("Style=3").style, 3);
+        assert_eq!(Config::parse("Style=4").style, 0);
         assert_eq!(config, Config { size: 90, dot_size: 4, palette: 6, fur: 0xff8000, sleep_after: 600, ..Config::default() });
     }
 }

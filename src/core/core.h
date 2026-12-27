@@ -28,7 +28,15 @@ inline constexpr int PoseCount = 17;
 enum class Facing : int32_t { Left, UpLeft, Up, UpRight, Right, DownRight, Down, DownLeft };
 inline constexpr int FacingCount = 8;
 
-enum class Coat : uint32_t { Calico, Black, Orange, Gray, Siamese, White, Custom };   // order matches catandmouse.kcfg
+// The order of both matches catandmouse.kcfg.
+enum class Coat : uint32_t { Calico, Black, Orange, Gray, Siamese, White, Custom };
+enum class Style : uint32_t {
+    Sticker,    // cut out with a light rim
+    Inked,      // dark outlines around every part, no rim
+    Matte,      // a sticker without the light in its eyes
+    Shadow,     // and without a nose
+};
+inline constexpr int StyleCount = 4;
 
 struct Settings {
     int32_t size = 72;              // of the canvas, in logical pixels
@@ -45,10 +53,10 @@ struct Frame {
     double tail = 0;                // -1..1: 0 as the pose has it, 1 streaming out behind, -1 swung forward over the back
 };
 
-// Colours are 0xRRGGBB, alpha is ignored. outline is the rim of a sticker. Inked: dark outlines around every part.
+// Colours are 0xRRGGBB, alpha is ignored. outline is the rim of all styles but Inked.
 struct Palette {
     QRgb fur = 0, patch = 0, eye = 0, outline = 0;
-    bool inked = false;
+    Style style = Style::Sticker;
     bool operator==(const Palette &) const = default;
 };
 
@@ -65,7 +73,7 @@ struct Output {
 struct Timing { int32_t frames, ms; bool loops; };   // poses that do not loop play once and hold their last frame
 struct Point { double x, y; };
 
-Palette builtinPalette(Coat coat, bool inked);   // Custom returns Calico
+Palette builtinPalette(Coat coat, Style style);   // Custom returns Calico
 Timing timing(Pose pose);
 
 // Canvas point that sits exactly on the pointer hotspot. The paws of the swat poses and of Drag land here,

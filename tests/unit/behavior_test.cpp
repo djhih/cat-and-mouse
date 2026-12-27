@@ -1177,7 +1177,7 @@ void BehaviorTest::sleepsWhenNothingHappens()
 // Whatever goes wrong in the core, the compositor must get an answer: the effect then brings the pointer back.
 void BehaviorTest::failureIsPermanentAndHarmless()
 {
-    const Palette black = builtinPalette(Coat::Black, false);
+    const Palette black = builtinPalette(Coat::Black, Style::Sticker);
     Actor cat;
     cat.reset({}, 0);
     QCOMPARE(cat.render({}, black, 90).size(), QSize(90, 90));

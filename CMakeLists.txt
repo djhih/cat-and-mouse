@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # The effect for KWin with its settings page. The programs for other desktops are built from Cargo.toml and gnome/build.sh.
 cmake_minimum_required(VERSION 3.22)
-project(catandmouse VERSION 1.0.0 LANGUAGES CXX)
+project(catandmouse VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

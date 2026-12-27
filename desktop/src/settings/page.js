@@ -11,7 +11,7 @@ const TEXTS = {
     facings: ['朝左', '朝左上', '朝上', '朝右上', '朝右', '朝右下', '朝下', '朝左下'],
     actNames: ['走路', '跑步', '揮掌', '拖曳', '打滾', '等待', '伸懶腰', '呼嚕', '頭暈', '喵', '坐下', '睡覺'],
     tabs: '設定分類', looks: '外觀', reactions: '互動', compatibility: '相容性',
-    Style: '畫風', styleNames: ['貼紙', '插畫'],
+    Style: '畫風', styleNames: ['貼紙', '插畫', '無白點', '無鼻子'],
     Palette: '毛色', coatNames: ['三花', '黑貓', '橘貓', '灰貓', '暹羅貓', '白貓', '自訂'],
     FurColor: '毛色', PatchColor: '花紋', EyeColor: '眼睛', Size: '大小',
     ShowDot: ['中間點', '標出實際會點到的位置'], DotSize: '中間點大小', DotColor: '中間點顏色', DotColorShort: '顏色',
@@ -31,7 +31,7 @@ const TEXTS = {
     facings: ['left', 'up left', 'up', 'up right', 'right', 'down right', 'down', 'down left'],
     actNames: ['Walk', 'Run', 'Swat', 'Drag', 'Roll', 'Wait', 'Stretch', 'Purr', 'Dizzy', 'Meow', 'Sit', 'Sleep'],
     tabs: 'Kinds of settings', looks: 'Looks', reactions: 'Reactions', compatibility: 'Compatibility',
-    Style: 'Style', styleNames: ['Sticker', 'Inked'],
+    Style: 'Style', styleNames: ['Sticker', 'Inked', 'No glint', 'No nose'],
     Palette: 'Coat', coatNames: ['Calico', 'Black', 'Orange', 'Gray', 'Siamese', 'White', 'Custom'],
     FurColor: 'Fur', PatchColor: 'Pattern', EyeColor: 'Eyes', Size: 'Size',
     ShowDot: ['Dot', 'Marks the spot that you really click'], DotSize: 'Size of the dot', DotColor: 'Color of the dot', DotColorShort: 'Color',
@@ -85,9 +85,10 @@ function toImage(pixels, size) {
   return image;
 }
 
-function draw(pose, frame, facing, size, coat = settings.Palette) {
-  const colors = +coat === CUSTOM ? [settings.FurColor, settings.PatchColor, settings.EyeColor] : undefined;
-  return toImage(core.render({ pose, frame, facing }, { inked: settings.Style === '1', coat, colors }, size), size);
+/** In the chosen look, or partly in another one: `other` names a Style or a Palette. */
+function draw(pose, frame, facing, size, other) {
+  const { Style: style, Palette: coat } = { ...settings, ...other }, colors = +coat === CUSTOM ? [settings.FurColor, settings.PatchColor, settings.EyeColor] : undefined;
+  return toImage(core.render({ pose, frame, facing }, { style, coat, colors }, size), size);
 }
 function drawDot(size) { return toImage(core.renderDot(settings.DotColor, size), size); }
 
@@ -111,10 +112,16 @@ function outline({ data, width: size }, top = 0) {
  * One still cat, cut to its outline, in the middle of a canvas `side` pixels wide. As large as `room` allows, but a curled
  * up one must not look larger than a standing one.
  */
-function portrait(canvas, pose, coat, room, side) {
-  const picture = size => draw(pose, TELLING[pose] ?? 3, 0, size, coat), [, , width, height] = outline(picture(CANVAS));
+function portrait(canvas, pose, room, side, other) {
+  const picture = size => draw(pose, TELLING[pose] ?? 3, 0, size, other), [, , width, height] = outline(picture(CANVAS));
   const image = picture(Math.round(CANVAS * room * devicePixelRatio / Math.max(74, width, height)));
   return put(canvas, image, Math.round(side * devicePixelRatio), outline(image));
+}
+
+/** The face of a sitting cat, which is where the drawing styles differ. The same part of the canvas as in windows/icon.rs. */
+function closeUp(canvas, side, other) {
+  const pixels = Math.min(Math.round(side * devicePixelRatio), Math.floor(LARGEST * 40 / CANVAS)), scale = pixels / 40;
+  return put(canvas, draw(Pose.SIT, 0, 6, Math.round(CANVAS * scale), other), pixels, [Math.round(28 * scale), Math.round(9.5 * scale), pixels, pixels]);
 }
 
 const scratch = document.createElement('canvas');
@@ -222,7 +229,7 @@ const stage = {
  */
 function footing(facing) {
   return footing[facing] ??= (() => {
-    const image = toImage(core.render({ pose: Pose.IDLE, facing }, { inked: false, coat: 1 }, CANVAS), CANVAS);
+    const image = toImage(core.render({ pose: Pose.IDLE, facing }, { style: 0, coat: 1 }, CANVAS), CANVAS);
     const [, first, , height] = outline(image), bottom = first + height - 1;
     const [left, , width] = outline(image, bottom - 13);
     return [left + width / 2, bottom - 6];
@@ -248,7 +255,7 @@ function build() {
       : `<span class="stepper"><button type="button" tabindex="-1" value="-1" aria-label="${TEXTS.less}">−</button><input role="spinbutton" inputmode="numeric" ${described(name)}>` +
         `<button type="button" tabindex="-1" value="1" aria-label="${TEXTS.more}">+</button></span>`);
   }
-  $('#styles').innerHTML = radios('Style', TEXTS.styleNames);
+  $('#styles').innerHTML = radios('Style', TEXTS.styleNames, still);
   $('#coats').insertAdjacentHTML('afterbegin', radios('Palette', TEXTS.coatNames, still));
   $('#acts').innerHTML = TEXTS.actNames.map(name => `<button type="button" aria-pressed="false">${name}</button>`).join('');
   for (const [name, high] of Object.entries(highest)) {
@@ -308,9 +315,10 @@ function refresh() {
   const look = [settings.Style, settings.Palette, settings.FurColor, settings.PatchColor, settings.EyeColor, devicePixelRatio].join();
   if (look !== drawn) {
     drawn = look;
-    $$('#coats canvas').forEach((canvas, i) => portrait(canvas, Pose.IDLE, i, 60, 60));
-    for (const element of $$('[data-pose]')) portrait($('canvas', element), Pose[element.dataset.pose], settings.Palette, 48, 56);
-    $('link[rel=icon]').href = portrait(scratch, Pose.IDLE, settings.Palette, 64, 64).toDataURL();
+    $$('#styles canvas').forEach((canvas, i) => closeUp(canvas, 48, { Style: i }));
+    $$('#coats canvas').forEach((canvas, i) => portrait(canvas, Pose.IDLE, 60, 60, { Palette: i }));
+    for (const element of $$('[data-pose]')) portrait($('canvas', element), Pose[element.dataset.pose], 48, 56);
+    $('link[rel=icon]').href = portrait(scratch, Pose.IDLE, 64, 64).toDataURL();
   }
   put($('#sample'), drawDot(Math.round(settings.DotSize * devicePixelRatio) | 1), Math.round(56 * devicePixelRatio));
   stage.paint();

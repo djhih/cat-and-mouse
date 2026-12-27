@@ -8,3 +8,6 @@ opt-level = 3
 lto = "fat"
 codegen-units = 1
 strip = true
+
+[profile.test]   # draws tens of thousands of pictures; the debug assertions stay on
+opt-level = 2

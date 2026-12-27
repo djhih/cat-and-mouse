@@ -64,7 +64,7 @@ pub struct CatOutput { picture: CatFrame, key: u64, x: f64, y: f64, anchor_x: f6
 /// Colours are 0xRRGGBB.
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct CatPalette { fur: u32, patch: u32, eye: u32, outline: u32, inked: bool }
+pub struct CatPalette { fur: u32, patch: u32, eye: u32, outline: u32, style: u32 }
 
 /// Runs `work` on the core unless it is null or broken; a panic breaks it.
 ///
@@ -199,7 +199,7 @@ impl CatPalette {
     fn palette(self) -> Palette {
         Palette {
             fur: self.fur & 0xffffff, patch: self.patch & 0xffffff, eye: self.eye & 0xffffff, outline: self.outline & 0xffffff,
-            style: if self.inked { Style::Inked } else { Style::Sticker },
+            style: Style::of(self.style),
         }
     }
 }
@@ -222,11 +222,11 @@ pub extern "C" fn cat_anchor(facing: i32) -> P2 {
     usize::try_from(facing).ok().and_then(|facing| Facing::ALL.get(facing)).map_or(P2::ZERO, |&facing| art::anchor(facing))
 }
 
-/// id: 0 Calico, 1 Black, 2 Orange, 3 Gray, 4 Siamese, 5 White, 6 custom
+/// id: 0 Calico, 1 Black, 2 Orange, 3 Gray, 4 Siamese, 5 White, 6 custom; style: the place in Style::ALL
 #[unsafe(no_mangle)]
-pub extern "C" fn cat_palette(id: u32, inked: bool) -> CatPalette {
-    let p = art::builtin_palette(id, if inked { Style::Inked } else { Style::Sticker });
-    CatPalette { fur: p.fur, patch: p.patch, eye: p.eye, outline: p.outline, inked }
+pub extern "C" fn cat_palette(id: u32, style: u32) -> CatPalette {
+    let p = art::builtin_palette(id, Style::of(style));
+    CatPalette { fur: p.fur, patch: p.patch, eye: p.eye, outline: p.outline, style }
 }
 
 #[cfg(test)]
@@ -251,7 +251,7 @@ mod tests {
     fn impossible_requests_are_refused_and_nothing_is_written() {
         let core = cat_new();
         let frame = CatFrame { pose: 0, frame: 0, facing: 0, spinner: -1, loudness: 0.0, tail: 0.0 };
-        let palette = cat_palette(1, false);
+        let palette = cat_palette(1, 0);
         let mut memory = vec![7; 1400 * 1400];
         let out = memory.as_mut_ptr();
         // SAFETY: as above; the memory is large enough for all sizes that are tried.
@@ -271,25 +271,30 @@ mod tests {
     /// Debug assertions and overflow checks are on in this test, so it also searches for hidden mistakes.
     #[test]
     fn every_frame_is_drawn_inside_the_canvas() {
+        std::thread::scope(|scope| {
+            for style in Style::ALL {
+                scope.spawn(move || draw_everything(style));
+            }
+        });
+    }
+    fn draw_everything(style: Style) {
         let mut scratch = Scratch::default();
-        for style in [Style::Sticker, Style::Inked] {
-            for (n, pose) in Pose::ALL.into_iter().enumerate() {
-                for facing in Facing::ALL {
-                    for frame in 0..art::frame_count(pose) {
-                        for tail in [-1.0, 0.0, 1.0] {
-                            let spec = FrameSpec { pose, frame, facing, loudness: f64::from(frame % 3) / 2.0, tail, spinner: Some(frame) };
-                            let size = 90 + n % 3;
-                            let image = art::render(&spec, &art::builtin_palette(frame as u32 % 6, style), size, &mut scratch);
-                            assert!(image.pixels.iter().any(|p| p >> 24 == 255), "{spec:?} is empty");
-                            let edge = image.pixels[..size].iter().chain(&image.pixels[size * (size - 1)..]);
-                            assert!(edge.clone().all(|p| p >> 24 < 64), "{spec:?} runs into the edge");
-                        }
+        for (n, pose) in Pose::ALL.into_iter().enumerate() {
+            for facing in Facing::ALL {
+                for frame in 0..art::frame_count(pose) {
+                    for tail in [-1.0, 0.0, 1.0] {
+                        let spec = FrameSpec { pose, frame, facing, loudness: f64::from(frame % 3) / 2.0, tail, spinner: Some(frame) };
+                        let size = 90 + n % 3;
+                        let image = art::render(&spec, &art::builtin_palette(frame as u32 % 6, style), size, &mut scratch);
+                        assert!(image.pixels.iter().any(|p| p >> 24 == 255), "{style:?} {spec:?} is empty");
+                        let inside = |i: usize| (1..size - 1).contains(&(i % size)) && (1..size - 1).contains(&(i / size));
+                        assert!(image.pixels.iter().enumerate().all(|(i, p)| inside(i) || p >> 24 < 64), "{style:?} {spec:?} runs into the edge");
                     }
                 }
-                for size in [1, 7, 12, 16, 18, 24] {   // tiny ones once were full of blotches
-                    let spec = FrameSpec { pose, frame: 1, facing: Facing::Left, loudness: 0.5, tail: 0.0, spinner: None };
-                    assert_eq!(art::render(&spec, &art::builtin_palette(1, style), size, &mut scratch).pixels.len(), size * size);
-                }
+            }
+            for size in [1, 7, 12, 16, 18, 24] {   // tiny ones once were full of blotches
+                let spec = FrameSpec { pose, frame: 1, facing: Facing::Left, loudness: 0.5, tail: 0.0, spinner: None };
+                assert_eq!(art::render(&spec, &art::builtin_palette(1, style), size, &mut scratch).pixels.len(), size * size);
             }
         }
     }

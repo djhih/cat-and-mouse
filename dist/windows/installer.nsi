@@ -1,7 +1,7 @@
 ; SPDX-FileCopyrightText: 2026 Cat and Mouse contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later
 ; For the user who starts it, so nobody needs to be administrator. Started by build.sh:
-;   makensis -DVERSION=1.0.0 -DFILES=folder -DOUT=setup.exe installer.nsi
+;   makensis -DVERSION=1.1.0 -DFILES=folder -DOUT=setup.exe installer.nsi
 ; "/S" installs or removes without any question.
 Unicode true
 !include MUI2.nsh
