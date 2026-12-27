@@ -36,7 +36,16 @@ def check(name, good, detail=""):
     print(f"{'ok  ' if good else 'FAIL'} {name}{'' if good else f'   {detail}'}", flush=True)
     if not good:
         failures.append(name)
+        print("     in front:", front())   # another program than the one that is needed may be there
+        picture(f"FAILED {re.sub('[^a-z0-9 ]', '', name.lower())}")
     return good
+
+
+def front():
+    """Name and number of the program in front."""
+    AppKit.NSRunLoop.currentRunLoop().runUntilDate_(AppKit.NSDate.dateWithTimeIntervalSinceNow_(0.01))   # or it would not hear of changes
+    program = AppKit.NSWorkspace.sharedWorkspace().frontmostApplication()
+    return (program.localizedName(), program.processIdentifier()) if program else ("nothing", 0)
 
 
 def cannot(name, reason): print(f"::warning::not tested: {name} ({reason})", flush=True)
@@ -67,7 +76,7 @@ def other_program(kind, x, y, w, h):
         AppKit.NSCursor.performSelector_withObject_afterDelay_("hide", None, 0.5)
     if kind == "notice":
         import CoreFoundation
-        CoreFoundation.CFUserNotificationDisplayNotice(60, 0, None, None, None, "A question of the system", "It lies above everything.", "OK")
+        CoreFoundation.CFUserNotificationDisplayNotice(0, 0, None, None, None, "A question of the system", "It lies above everything.", "OK")
     print("ready", flush=True)
     app.run()
 
@@ -76,8 +85,13 @@ class Window:
     def __init__(self, kind, x, y, w, h):
         self.process = subprocess.Popen([sys.executable, __file__, "--window", kind, *map(str, (x, y, w, h))], stdout=subprocess.PIPE, text=True)
         self.process.stdout.readline()
-        time.sleep(1)
-        click((x + 40, y + 60))   # only the program in front decides about the pointer
+        for _ in range(5):   # only the program in front decides about the pointer, and a slow computer takes its time
+            time.sleep(1)
+            click((x + 40, y + 60))
+            if until(lambda: front()[1] == self.process.pid, 3):
+                break
+        else:
+            print(f"     the window for \"{kind}\" did not come to the front; there is {front()}")
         time.sleep(0.5)
     def __enter__(self): return self
     def __exit__(self, *_):
@@ -295,7 +309,8 @@ def try_behaviour():
     run("open", "-a", "TextEdit", words)
     numbers = lambda text: [] if text.startswith("error") else [int(n) for n in re.findall(r"-?\d+", text)]
     editor = lambda: numbers(script('tell application "System Events" to tell process "TextEdit" to get {position, size} of window 1'))
-    if not until(lambda: len(editor()) == 4, 45):
+    slow = not until(lambda: len(editor()) == 4, 75)
+    if slow:
         cannot("a real program with text", script('tell application "System Events" to get name of windows of process "TextEdit"'))
     else:
         time.sleep(8)   # in macOS 26 it first changes its pointer to and fro, without any cat as well
@@ -344,7 +359,7 @@ def try_behaviour():
     def try_question(name, owner, ask, answer):
         wander(200, 600)
         asking = ask()
-        if not until(lambda: foreign(owner)[0], 45):   # it may be the first one since the computer was started
+        if not until(lambda: foreign(owner)[0], 60):
             cannot(name, f"no window of {owner}: {foreign(owner)[1][:8]}")
         else:
             time.sleep(1)
@@ -361,11 +376,14 @@ def try_behaviour():
         asking.kill()
         script('tell application "System Events" to key code 53')
         time.sleep(1)
+    # Where not even TextEdit opens in time, these take minutes and would come in the middle of something else.
+    if slow:
+        cannot("a notice and a question for a password", "this computer is too slow")
     key = lambda code: script(f'tell application "System Events" to key code {code}')
     window_with_notice = lambda: subprocess.Popen([sys.executable, __file__, "--window", "notice", "100", "500", "200", "100"], stdout=subprocess.DEVNULL)
-    try_question("notice", "UserNotificationCenter", window_with_notice, lambda: key(36))
+    if not slow: try_question("notice", "UserNotificationCenter", window_with_notice, lambda: key(36))
     password = 'do shell script "true" with administrator privileges'
-    try_question("password", "SecurityAgent", lambda: subprocess.Popen(["osascript", "-e", password], stderr=subprocess.DEVNULL), lambda: key(53))
+    if not slow: try_question("password", "SecurityAgent", lambda: subprocess.Popen(["osascript", "-e", password], stderr=subprocess.DEVNULL), lambda: key(53))
 
     script('tell application "System Events" to key code 23 using {command down, shift down}')   # the tools for screenshots
     tools = lambda: [w for w in foreign("screencaptureui")[1] if w[1] == 1499]
@@ -387,6 +405,19 @@ def try_behaviour():
     wander(400, 300)
     check("the user hides the other programs: cat and dot stay", sees("cat", "dot") and hidden(), state())
     picture("others hidden")
+
+    # Back from the lock screen, above an ordinary window. The windows of the cat are new on the screen then, and nothing else
+    # may be taken for a question of the system.
+    def tell(name): AppKit.NSDistributedNotificationCenter.defaultCenter().postNotificationName_object_userInfo_deliverImmediately_(name, None, None, True)
+    away, there = 0, 0
+    for _ in range(8):
+        tell("com.apple.screenIsLocked")
+        away += until(lambda: not pictures(cat), 3)
+        tell("com.apple.screenIsUnlocked")
+        by_hand(*[(3, 0), (-3, 0)] * 8)
+        time.sleep(1)
+        there += len(pictures(cat)) == 2
+    check("the screen is locked: no cat, and it is back afterwards, every time", (away, there) == (8, 8), (away, there))
 
     # The Dock shows the pointer whatever others want. Afterwards it has to disappear again, and to come back at the end.
     wander(int(width / 2), int(height) - 35)
