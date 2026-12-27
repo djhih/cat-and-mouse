@@ -11,6 +11,7 @@ the cat, removes an installed one, closes all windows of Edge, and locks the scr
 that it leaves in OUT."""
 import ctypes
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -49,6 +50,8 @@ def check(name, good, detail=""):
     print(f"{'ok  ' if good else 'FAIL'} {name}{'' if good else f'   {detail}'}", flush=True)
     if not good:
         failures.append(name)
+        print("     the window under the pointer:", run(PROBE, "under").strip())   # another one than ours may have appeared
+        picture(f"FAILED {re.sub('[^a-z0-9 ]', '', name.lower())}")
     return good
 
 
@@ -235,12 +238,8 @@ def try_behaviour():
         check("above text: the cat alone, beside the real pointer", sees("cat") and visible(TEXT) and arrow() == "blank", (pictures(), visible(TEXT), arrow()))
         picture("above text")
         configure("SleepAfter=3\nShowShapes=false\n")
-        time.sleep(0.5)
-        by_hand((3, 0), (-3, 0))
         check("unless the user wants the dot there as well", sees("cat", "dot") and until(lambda: not visible(TEXT)) and not visible(HAND), (pictures(), visible(TEXT)))
         configure("SleepAfter=3\n")
-        time.sleep(0.5)
-        by_hand((3, 0), (-3, 0))   # Windows shows the new pointers from the next movement on
         check("and back", sees("cat") and until(lambda: visible(TEXT)) and arrow() == "blank", (pictures(), visible(TEXT), arrow()))
     with Window("hand", *box):
         wander(600, 400)

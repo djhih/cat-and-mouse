@@ -9,6 +9,7 @@
 //! probe send MESSAGE W L      to the main window of the cat, and wait for the answer
 //! probe tray MESSAGE W L      the same for the window of its icon
 //! probe icon                  0 or an error, and the place of the icon beside the clock
+//! probe under                 class and process of the window under the pointer
 //! probe objects PROCESS       how many graphic objects and windows it has
 //! probe work PROCESS SECONDS  how busy it keeps one core, in thousandths; Windows counts short pieces of work only here
 //! probe free                  ends the holding of the pointer that "clip" has begun
@@ -63,6 +64,8 @@ unsafe extern "system" {
     fn DrawIconEx(device: Handle, x: i32, y: i32, icon: Handle, w: i32, h: i32, step: u32, brush: Handle, flags: u32) -> i32;
     fn SendMessageW(window: Handle, message: u32, w: usize, l: isize) -> isize;
     fn SetCursorPos(x: i32, y: i32) -> i32;
+    fn WindowFromPoint(point: u64) -> Handle;   // two numbers of 32 bits
+    fn GetAncestor(window: Handle, which: u32) -> Handle;
     fn SetWindowPos(window: Handle, above: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
     fn SetForegroundWindow(window: Handle) -> i32;
     fn SetCursor(cursor: Handle) -> Handle;
@@ -180,6 +183,15 @@ fn main() {
                 let (icon, mut rect) = (Icon { size: size_of::<Icon>() as u32, window: FindWindowW(wide("CatAndMouseTray").as_ptr(), null()), id: 1, name: [0; 4] }, Rect::default());
                 let error = Shell_NotifyIconGetRect(&icon, &mut rect);
                 println!("{error} {} {} {} {}", rect.left, rect.top, rect.right, rect.bottom);
+            }
+            "under" => {
+                let (mut info, mut name, mut process): (Pointer, _, _) = (zeroed(), [0; 60], 0);
+                info.size = size_of::<Pointer>() as u32;
+                GetCursorInfo(&mut info);
+                let window = GetAncestor(WindowFromPoint(info.x as u32 as u64 | (info.y as u32 as u64) << 32), 2);
+                let length = GetClassNameW(window, name.as_mut_ptr(), 60);
+                GetWindowThreadProcessId(window, &mut process);
+                println!("{} {process} at {} {}", String::from_utf16_lossy(&name[..length as usize]), info.x, info.y);
             }
             "objects" => {
                 let process = OpenProcess(0x1000, 0, number(1) as u32);

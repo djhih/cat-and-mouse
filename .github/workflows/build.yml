@@ -148,6 +148,11 @@ jobs:
         with:
           name: ${{ matrix.package }}
           path: packages
+      # GitHub's own agent calls wsl.exe twice a minute there. As Linux is not installed, Windows asks about that in a window
+      # that covers those of the test. Now a program that does nothing is started instead.
+      - if: matrix.os == 'windows-11-arm'
+        shell: cmd
+        run: reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe" /v Debugger /d "%SystemRoot%\System32\systray.exe" /f
       - run: python -m pip install pillow==13.0.0
       - run: |
           python -m zipfile -e packages/*.zip unpacked
